@@ -40,45 +40,6 @@ All usage data stays 100% on-device with no account required and zero cloud tele
 
 ---
 
-## Getting Started
-
-### Prerequisites
-
-- Android Studio (Ladybug or newer) or JDK 17+
-- Android SDK Platform 36
-
-### Build & Run Locally
-
-```bash
-# Clone the repository
-git clone <your-repo-url>
-cd mindful
-
-# Run unit & Robolectric tests
-./gradlew :app:testDebugUnitTest
-
-# Run Android Lint
-./gradlew :app:lintDebug
-
-# Build the debug APK
-./gradlew :app:assembleDebug
-```
-
-> **Debug Keystore**: The repository uses `debug.keystore` for debug signing. If `debug.keystore` is not present locally, decode `debug.keystore.base64` (`base64 -d debug.keystore.base64 > debug.keystore`) or generate a local debug keystore via `keytool`.
-
-### Release Build & Signing
-
-Release signing credentials are read from environment variables (never hardcoded in source control):
-
-```bash
-export KEYSTORE_PATH="/path/to/my-upload-key.jks"
-export STORE_PASSWORD="your-store-password"
-export KEY_PASSWORD="your-key-password"
-
-./gradlew :app:bundleRelease
-```
-
----
 
 ## Permissions & Privacy
 
