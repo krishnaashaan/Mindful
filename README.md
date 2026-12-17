@@ -1,5 +1,20 @@
 # Mindful
 
+
+![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)
+![Privacy First](https://img.shields.io/badge/Privacy-First-2E8B57)
+![Offline](https://img.shields.io/badge/Works-Offline-orange)
+
+
+
+![GitHub Stars](https://img.shields.io/github/stars/krishnaashaan/Mindful?style=flat)
+![GitHub Issues](https://img.shields.io/github/issues/krishnaashaan/Mindful)
+![GitHub License](https://img.shields.io/github/license/krishnaashaan/Mindful)
+![Latest Release](https://img.shields.io/github/v/release/krishnaashaan/Mindful)
+![Downloads](https://img.shields.io/github/downloads/krishnaashaan/Mindful/total)
+
 **Offline-first Android Digital Wellbeing, App Blocking & Habit Companion**
 
 Mindful helps users understand, pace, and reclaim their screen time without accounts, ads, or cloud tracking. Built natively in **Kotlin** and **Jetpack Compose**, it pairs event-accurate Android usage telemetry and Accessibility-backed hard app blocking with calm Material 3 Expressive design, Duolingo-inspired streaks, and focus tools.
