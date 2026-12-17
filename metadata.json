@@ -1,0 +1,6 @@
+{
+  "name": "Mindful",
+  "description": "Digital wellbeing and habit gamification app with automatic screen-time tracking, analytics, focus sessions, challenges, and achievements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

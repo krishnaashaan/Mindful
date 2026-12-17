@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">Mindful</string>
+    <string name="tagline">A smarter way to manage your screen time.</string>
+    <string name="onboarding_feature_track">Track your digital usage</string>
+    <string name="onboarding_feature_habits">Build healthier habits</string>
+    <string name="onboarding_feature_xp">Earn XP and unlock achievements</string>
+    <string name="onboarding_cta">Get Started</string>
+
+    <string name="permission_title">Grant Usage Access</string>
+    <string name="permission_subtitle">To track your screen time and app usage, Mindful needs usage access.</string>
+    <string name="permission_bullet_device">View app usage (on your device only)</string>
+    <string name="permission_bullet_activity">Track screen time and app activity</string>
+    <string name="permission_bullet_private">Your data stays private and local</string>
+    <string name="permission_allow">Allow Access</string>
+    <string name="permission_not_now">Not Now</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_challenges">Quests</string>
+    <string name="nav_achievements">Badges</string>
+    <string name="nav_profile">Profile</string>
+
+    <string name="home_screen_time_title">Today\'s Screen Time</string>
+    <string name="home_daily_goals_title">Daily Goals</string>
+    <string name="home_most_used_title">Most Used Apps</string>
+    <string name="home_start_focus">Start Focus Session</string>
+    <string name="home_usage_banner_title">Enable Usage Access</string>
+    <string name="home_usage_banner_desc">Grant permission in Settings to track live screen time automatically.</string>
+
+    <string name="stats_title">Statistics</string>
+    <string name="app_usage_title">App Usage</string>
+    <string name="challenges_title">Challenges</string>
+    <string name="focus_title">Focus</string>
+    <string name="achievements_title">Achievements</string>
+    <string name="profile_title">Profile</string>
+    <string name="settings_title">Settings</string>
+    <string name="app_limits_title">App Limits</string>
+    <string name="my_progress_title">My Progress</string>
+
+    <string name="accessibility_service_label">Mindful App Blocker</string>
+    <string name="accessibility_service_description">Detects when a blocked app opens so Mindful can enforce your daily app limits and Focus sessions. Mindful never reads screen text, keystrokes, or personal content.</string>
+    <string name="accessibility_disclosure_title">Enable App Blocker Access</string>
+    <string name="accessibility_disclosure_body">To hard-block apps after you reach a daily limit or while a Focus session is active, Mindful uses the Android Accessibility Service solely to detect which app package opens in the foreground.</string>
+    <string name="accessibility_disclosure_privacy">Mindful cannot read your screen content, messages, or keystrokes, and all data stays 100% offline on your device.</string>
+</resources>
