@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TrackChanges
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,25 +111,6 @@ fun ProfileScreen(
                             contentDescription = "Open settings",
                             tint = MaterialTheme.colorScheme.onBackground
                         )
-                    }
-                }
-            }
-
-            if (state.unlockedBadges.isNotEmpty()) {
-                item {
-                    MindfulCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.EmojiEvents, null, tint = MindfulTheme.colors.accentGoldText)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text("Recent badges", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(
-                                    state.unlockedBadges.joinToString("  •  ") { it.title },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MindfulTheme.colors.mutedText
-                                )
-                            }
-                        }
                     }
                 }
             }

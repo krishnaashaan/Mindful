@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.DailyUsageEntity
-import com.example.data.local.AchievementEntity
 import com.example.data.local.UserSettings
 import com.example.data.local.XpTransactionEntity
 import com.example.data.repository.MindfulRepository
@@ -37,8 +36,7 @@ data class ProfileUiState(
     val hasUsagePermission: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val recentDailyUsage: List<DailyUsageEntity> = emptyList(),
-    val recentXpTransactions: List<XpTransactionEntity> = emptyList(),
-    val unlockedBadges: List<AchievementEntity> = emptyList()
+    val recentXpTransactions: List<XpTransactionEntity> = emptyList()
 )
 
 private data class ProfileStatsBundle(
@@ -67,9 +65,8 @@ class ProfileViewModel @Inject constructor(
         repository.hasUsagePermission,
         repository.isAccessibilityEnabled,
         repository.recentDailyUsageFlow,
-        repository.recentXpTransactionsFlow,
-        repository.achievementsFlow
-    ) { bundle, hasPerm, isAccessibilityOn, recentDaily, recentXp, achievements ->
+        repository.recentXpTransactionsFlow
+    ) { bundle, hasPerm, isAccessibilityOn, recentDaily, recentXp ->
         val yesterdayIso = java.time.LocalDate.now().minusDays(1).toString()
         ProfileUiState(
             levelInfo = LevelCalculator.fromXp(bundle.totalXp),
@@ -84,8 +81,7 @@ class ProfileViewModel @Inject constructor(
             hasUsagePermission = hasPerm,
             isAccessibilityEnabled = isAccessibilityOn,
             recentDailyUsage = recentDaily.take(14),
-            recentXpTransactions = recentXp,
-            unlockedBadges = achievements.filter { it.unlocked }.sortedByDescending { it.unlockedAtMillis }.take(4)
+            recentXpTransactions = recentXp
         )
     }.stateIn(
         scope = viewModelScope,

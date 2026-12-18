@@ -169,22 +169,6 @@ fun ChallengesScreen(
             if (state.selectedTab == ChallengeType.DAILY) {
                 item {
                     MindfulCard(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Adaptive quests learn from your recent on-device habits and set a gentle next step — never a one-size-fits-all target.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-
-            if (state.selectedTab == ChallengeType.DAILY) {
-                item {
-                    MindfulCard(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -279,9 +263,9 @@ private fun ChallengeCard(
     onStartFocus: () -> Unit
 ) {
     val icon = when (challenge.metricKey) {
-        "screen_time", "weekly_goals", "adaptive_screen_time", "launches" -> Icons.Rounded.TrackChanges
+        "screen_time", "weekly_goals" -> Icons.Rounded.TrackChanges
         "social_time" -> Icons.Rounded.HourglassTop
-        "weekly_streak", "productive_time" -> Icons.Rounded.LocalFireDepartment
+        "weekly_streak" -> Icons.Rounded.LocalFireDepartment
         else -> Icons.Rounded.Timer
     }
     val iconTint = when (challenge.metricKey) {
@@ -290,7 +274,7 @@ private fun ChallengeCard(
         else -> MaterialTheme.colorScheme.primary
     }
 
-    val isMinuteBudget = challenge.metricKey in setOf("screen_time", "social_time", "adaptive_screen_time")
+    val isMinuteBudget = challenge.unitLabel == "min"
     val isOverBudget = isMinuteBudget && challenge.currentValue > challenge.targetValue
     val rawRatio = if (challenge.targetValue > 0) {
         challenge.currentValue.toFloat() / challenge.targetValue.toFloat()
