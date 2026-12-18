@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -45,8 +44,6 @@ import com.example.ui.components.MindfulCard
 import com.example.ui.components.MindfulSegmentedPill
 import com.example.ui.components.XpPillBadge
 import com.example.ui.components.formatDurationMinutes
-import com.example.ui.components.gentleFloat
-import com.example.ui.components.StaggeredEntrance
 import com.example.ui.theme.MindfulTheme
 import com.example.ui.viewmodel.ChallengesUiState
 
@@ -130,7 +127,7 @@ fun ChallengesScreen(
                 MindfulCard(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    modifier = Modifier.fillMaxWidth().gentleFloat()
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -193,14 +190,12 @@ fun ChallengesScreen(
                 }
             }
 
-            itemsIndexed(activeList, key = { _, item -> item.id }) { index, challenge ->
-                StaggeredEntrance(index = index) {
-                    ChallengeCard(
-                        challenge = challenge,
-                        onClaim = { onClaimChallenge(challenge.id) },
-                        onStartFocus = onOpenFocusTimer
-                    )
-                }
+            items(activeList, key = { it.id }) { challenge ->
+                ChallengeCard(
+                    challenge = challenge,
+                    onClaim = { onClaimChallenge(challenge.id) },
+                    onStartFocus = onOpenFocusTimer
+                )
             }
 
             // Focus Session Summary Card at bottom of Challenges
