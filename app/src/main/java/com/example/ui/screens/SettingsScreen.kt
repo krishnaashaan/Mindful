@@ -78,7 +78,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectPalette: (AccentPalette) -> Unit,
-    onUpdateGoals: (dailyMinutes: Int, socialMinutes: Int) -> Unit,
+    onUpdateGoals: (dailyMinutes: Int, socialMinutes: Int, adaptive: Boolean) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     onUpdateReminderHour: (Int) -> Unit,
     onToggleHardBlocking: (Boolean) -> Unit,
@@ -167,7 +167,7 @@ fun SettingsScreen(
                 SettingsRowCard(
                     icon = Icons.Rounded.TrackChanges,
                     title = "Goals",
-                    subtitle = "Daily goal ${formatDurationMinutes(state.settings.dailyGoalMinutes)} • Leisure limit ${formatDurationMinutes(state.settings.socialLimitMinutes)}",
+                    subtitle = "${if (state.settings.adaptiveGoalsEnabled) "Adaptive" else "Daily"} goal ${formatDurationMinutes(state.settings.dailyGoalMinutes)} • Leisure limit ${formatDurationMinutes(state.settings.socialLimitMinutes)}",
                     testTag = "settings_goals_card",
                     onClick = { showGoalsDialog = true }
                 )
@@ -497,6 +497,7 @@ fun SettingsScreen(
     if (showGoalsDialog) {
         var dailySlider by remember { mutableFloatStateOf(state.settings.dailyGoalMinutes.toFloat()) }
         var socialSlider by remember { mutableFloatStateOf(state.settings.socialLimitMinutes.toFloat()) }
+        var adaptiveGoalsEnabled by remember { mutableStateOf(state.settings.adaptiveGoalsEnabled) }
         AlertDialog(
             onDismissRequest = { showGoalsDialog = false },
             shape = RoundedCornerShape(24.dp),
@@ -519,8 +520,27 @@ fun SettingsScreen(
                         value = dailySlider,
                         onValueChange = { dailySlider = it },
                         valueRange = 60f..480f,
-                        steps = 27
+                        steps = 27,
+                        enabled = !adaptiveGoalsEnabled
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Adapt this goal weekly", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "Use your recent screen time and make gentle 15-minute adjustments.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MindfulTheme.colors.mutedText
+                            )
+                        }
+                        Switch(
+                            checked = adaptiveGoalsEnabled,
+                            onCheckedChange = { adaptiveGoalsEnabled = it },
+                            modifier = Modifier.testTag("settings_adaptive_goals_switch")
+                        )
+                    }
 
                     val socialMins = (socialSlider.toInt() / 15) * 15
                     Row(
@@ -545,7 +565,11 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onUpdateGoals((dailySlider.toInt() / 15) * 15, (socialSlider.toInt() / 15) * 15)
+                        onUpdateGoals(
+                            (dailySlider.toInt() / 15) * 15,
+                            (socialSlider.toInt() / 15) * 15,
+                            adaptiveGoalsEnabled
+                        )
                         showGoalsDialog = false
                     },
                     modifier = Modifier.testTag("settings_goals_save_button")

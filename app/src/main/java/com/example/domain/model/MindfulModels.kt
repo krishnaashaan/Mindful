@@ -1,5 +1,7 @@
 package com.example.domain.model
 
+import kotlin.math.roundToInt
+
 enum class ThemePreference {
     SYSTEM, LIGHT, DARK
 }
@@ -290,5 +292,26 @@ object LevelCalculator {
             currentLevelBaseXp = baseXp,
             nextLevelTargetXp = nextXp
         )
+    }
+}
+
+object AdaptiveGoalCalculator {
+    private const val MIN_HISTORY_DAYS = 3
+    private const val MIN_GOAL_MINUTES = 60
+    private const val MAX_GOAL_MINUTES = 480
+    private const val MAX_WEEKLY_CHANGE_MINUTES = 15
+
+    fun nextGoalMinutes(currentGoalMinutes: Int, recentDailyMinutes: List<Int>): Int? {
+        val activeDays = recentDailyMinutes.filter { it > 0 }
+        if (activeDays.size < MIN_HISTORY_DAYS) return null
+
+        val averageMinutes = activeDays.average()
+        val idealGoal = ((averageMinutes * 0.9 / 15).roundToInt() * 15)
+            .coerceIn(MIN_GOAL_MINUTES, MAX_GOAL_MINUTES)
+        val currentGoal = currentGoalMinutes.coerceIn(MIN_GOAL_MINUTES, MAX_GOAL_MINUTES)
+        val adjustedGoal = currentGoal +
+            (idealGoal - currentGoal).coerceIn(-MAX_WEEKLY_CHANGE_MINUTES, MAX_WEEKLY_CHANGE_MINUTES)
+
+        return adjustedGoal.takeIf { it != currentGoal }
     }
 }

@@ -25,6 +25,8 @@ data class UserSettings(
     val themePreference: ThemePreference = ThemePreference.DARK,
     val accentPalette: AccentPalette = AccentPalette.TWILIGHT_LAVENDER,
     val dailyGoalMinutes: Int = 240, // 4 hours default
+    val adaptiveGoalsEnabled: Boolean = false,
+    val lastAdaptiveGoalUpdateDateIso: String = "",
     val socialLimitMinutes: Int = 60, // 1 hour default
     val notificationsEnabled: Boolean = false,
     val reminderHour: Int = 20,
@@ -59,6 +61,8 @@ class MindfulPreferences @Inject constructor(
         val THEME_PREFERENCE = stringPreferencesKey("theme_preference")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val DAILY_GOAL_MINUTES = intPreferencesKey("daily_goal_minutes")
+        val ADAPTIVE_GOALS_ENABLED = booleanPreferencesKey("adaptive_goals_enabled")
+        val LAST_ADAPTIVE_GOAL_UPDATE_DATE_ISO = stringPreferencesKey("last_adaptive_goal_update_date_iso")
         val SOCIAL_LIMIT_MINUTES = intPreferencesKey("social_limit_minutes")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
@@ -96,6 +100,8 @@ class MindfulPreferences @Inject constructor(
                 )
             }.getOrDefault(AccentPalette.TWILIGHT_LAVENDER),
             dailyGoalMinutes = prefs[Keys.DAILY_GOAL_MINUTES] ?: 240,
+            adaptiveGoalsEnabled = prefs[Keys.ADAPTIVE_GOALS_ENABLED] ?: false,
+            lastAdaptiveGoalUpdateDateIso = prefs[Keys.LAST_ADAPTIVE_GOAL_UPDATE_DATE_ISO] ?: "",
             socialLimitMinutes = prefs[Keys.SOCIAL_LIMIT_MINUTES] ?: 60,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: false,
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 20,
@@ -138,6 +144,14 @@ class MindfulPreferences @Inject constructor(
 
     suspend fun setDailyGoalMinutes(minutes: Int) {
         context.mindfulDataStore.edit { it[Keys.DAILY_GOAL_MINUTES] = minutes.coerceIn(30, 720) }
+    }
+
+    suspend fun setAdaptiveGoalsEnabled(enabled: Boolean) {
+        context.mindfulDataStore.edit { it[Keys.ADAPTIVE_GOALS_ENABLED] = enabled }
+    }
+
+    suspend fun markAdaptiveGoalUpdated(dateIso: String) {
+        context.mindfulDataStore.edit { it[Keys.LAST_ADAPTIVE_GOAL_UPDATE_DATE_ISO] = dateIso }
     }
 
     suspend fun setSocialLimitMinutes(minutes: Int) {

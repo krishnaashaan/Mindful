@@ -36,6 +36,7 @@
     <string name="settings_title">Settings</string>
     <string name="app_limits_title">App Limits</string>
     <string name="my_progress_title">My Progress</string>
+    <string name="screen_time_widget_description">See today's screen time and progress toward your daily goal.</string>
 
     <string name="accessibility_service_label">Mindful App Blocker</string>
     <string name="accessibility_service_description">Detects when a blocked app opens so Mindful can enforce your daily app limits and Focus sessions. Mindful never reads screen text, keystrokes, or personal content.</string>

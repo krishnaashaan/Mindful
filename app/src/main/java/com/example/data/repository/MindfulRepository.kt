@@ -13,6 +13,7 @@ import com.example.data.local.UserSettings
 import com.example.data.local.XpTransactionEntity
 import com.example.data.usage.UsageStatsDataSource
 import com.example.domain.model.AccentPalette
+import com.example.domain.model.AdaptiveGoalCalculator
 import com.example.domain.model.AnalyticsCalculator
 import com.example.domain.model.AppCategory
 import com.example.domain.model.AppUsageItem
@@ -218,6 +219,28 @@ class MindfulRepository @Inject constructor(
             if (entitiesToSave.isNotEmpty()) {
                 dao.upsertAllDailyUsage(entitiesToSave)
             }
+            if (settings.adaptiveGoalsEnabled) {
+                val lastUpdate = runCatching {
+                    LocalDate.parse(settings.lastAdaptiveGoalUpdateDateIso)
+                }.getOrNull()
+                val isDue = lastUpdate == null || !lastUpdate.plusDays(7).isAfter(today)
+                if (isDue) {
+                    val recentUsage = entitiesToSave
+                        .filter { it.dateIso >= today.minusDays(7).toString() && it.dateIso < today.toString() }
+                        .map { it.totalMinutes }
+                    val nextGoal = AdaptiveGoalCalculator.nextGoalMinutes(
+                        currentGoalMinutes = settings.dailyGoalMinutes,
+                        recentDailyMinutes = recentUsage
+                    )
+                    if (recentUsage.count { it > 0 } >= 3) {
+                        if (nextGoal != null) {
+                            preferences.setDailyGoalMinutes(nextGoal)
+                            dao.recalculateAllDailyGoals(nextGoal)
+                        }
+                        preferences.markAdaptiveGoalUpdated(today.toString())
+                    }
+                }
+            }
             _todaySnapshot.value = latestTodaySnapshot
 
             // Unified like-for-like calendar week comparison (identical to Statistics -> Week)
@@ -237,7 +260,7 @@ class MindfulRepository @Inject constructor(
                 .computePeriodComparison(thisWeekSum, prevWeekSum)
                 .percentChange
 
-            evaluateStreak(today, settings)
+            evaluateStreak(today, preferences.getSettingsSync())
 
             val updatedAfterStreak = preferences.getSettingsSync()
             val weekPeakHour = weekHourlyTotals.withIndex()
@@ -1167,6 +1190,19 @@ class MindfulRepository @Inject constructor(
         }
         initializeAndSync()
     }
+    suspend fun updateGoals(dailyMinutes: Int, socialMinutes: Int, adaptive: Boolean) {
+        preferences.setDailyGoalMinutes(dailyMinutes)
+        preferences.setSocialLimitMinutes(socialMinutes)
+        preferences.setAdaptiveGoalsEnabled(adaptive)
+        withContext(Dispatchers.IO) {
+            dao.recalculateAllDailyGoals(dailyMinutes)
+        }
+        initializeAndSync()
+    }
+    suspend fun setAdaptiveGoalsEnabled(enabled: Boolean) {
+        preferences.setAdaptiveGoalsEnabled(enabled)
+        initializeAndSync()
+    }
     suspend fun setSocialLimitMinutes(minutes: Int) {
         preferences.setSocialLimitMinutes(minutes)
         initializeAndSync()
@@ -1370,6 +1406,32 @@ class MindfulRepository @Inject constructor(
                 xp = 25,
                 completed = todayFocusCount >= 1,
                 periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_evening_$dailyKey",
+                title = "Keep late-night screen time under 30 minutes",
+                description = "Give your evening a calmer finish by limiting usage after 10 PM.",
+                type = "DAILY",
+                metricKey = "late_night_time",
+                current = todaySnap.lateNightMinutes,
+                target = 30,
+                unit = "min",
+                xp = 25,
+                completed = hasPermission && todayTotalMins > 0 && todaySnap.lateNightMinutes <= 30,
+                periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_pickups_$dailyKey",
+                title = "Check your phone fewer than 60 times",
+                description = "Create a little more space between screen checks today.",
+                type = "DAILY",
+                metricKey = "screen_pickups",
+                current = todaySnap.screenPickups,
+                target = 60,
+                unit = "pickups",
+                xp = 25,
+                completed = hasPermission && todayTotalMins > 0 && todaySnap.screenPickups < 60,
+                periodKey = dailyKey
             )
         )
 
@@ -1440,6 +1502,19 @@ class MindfulRepository @Inject constructor(
                 unit = "days",
                 xp = 75,
                 completed = settings.currentStreak >= 3,
+                periodKey = weeklyKey
+            ),
+            makeChallenge(
+                id = "weekly_productive_$weeklyKey",
+                title = "Spend 4 hours in productive apps",
+                description = "Make room for learning, creating, and meaningful work this week.",
+                type = "WEEKLY",
+                metricKey = "weekly_productive",
+                current = weekRows.sumOf { it.productiveMinutes },
+                target = 240,
+                unit = "min",
+                xp = 100,
+                completed = weekRows.sumOf { it.productiveMinutes } >= 240,
                 periodKey = weeklyKey
             )
         )
@@ -1526,7 +1601,14 @@ class MindfulRepository @Inject constructor(
             AchievementEntity("quest_hunter", "Quest Seeker", "Claim your first completed challenge", "SPECIAL", "star", 35, false, null, 0, 1),
             AchievementEntity("level_3", "Mindful Walker", "Reach Level 3 in Mindful", "SPECIAL", "mountain", 60, false, null, 0, 3),
             AchievementEntity("level_5", "Habit Builder", "Reach Level 5 in Mindful", "SPECIAL", "compass", 110, false, null, 0, 5),
-            AchievementEntity("level_8", "Digital Explorer", "Reach Level 8 in Mindful", "SPECIAL", "trophy", 200, false, null, 0, 8)
+            AchievementEntity("level_8", "Digital Explorer", "Reach Level 8 in Mindful", "SPECIAL", "trophy", 200, false, null, 0, 8),
+            AchievementEntity("focus_10", "Focus Regular", "Complete 10 focused sessions", "FOCUS", "timer", 100, false, null, 0, 10),
+            AchievementEntity("focus_600", "Deep Work Devotee", "Accumulate 10 hours of focused time", "FOCUS", "spark", 220, false, null, 0, 600),
+            AchievementEntity("streak_30", "Month of Mindfulness", "Maintain a 30-day mindful streak", "STREAKS", "crown", 350, false, null, 0, 30),
+            AchievementEntity("balance_14", "Mindful Fortnight", "Stay within your daily goal 14 times", "USAGE", "leaf", 220, false, null, 0, 14),
+            AchievementEntity("balance_30", "Digital Harmony", "Stay within your daily goal 30 times", "USAGE", "bars", 400, false, null, 0, 30),
+            AchievementEntity("quest_5", "Quest Collector", "Claim 5 completed challenges", "SPECIAL", "trophy", 130, false, null, 0, 5),
+            AchievementEntity("adaptive_path", "Adaptive Path", "Turn on adaptive screen-time goals", "USAGE", "compass", 40, false, null, 0, 1)
         )
         dao.insertAchievementsIgnore(catalog)
     }
@@ -1554,10 +1636,17 @@ class MindfulRepository @Inject constructor(
                 "streak_3" -> settings.longestStreak.coerceAtMost(3)
                 "week_warrior" -> settings.longestStreak.coerceAtMost(7)
                 "fortnight_calm" -> settings.longestStreak.coerceAtMost(14)
+                "streak_30" -> settings.longestStreak.coerceAtMost(30)
                 "under_control" -> goalsMet.coerceAtMost(3)
                 "digital_balance" -> goalsMet.coerceAtMost(7)
+                "balance_14" -> goalsMet.coerceAtMost(14)
+                "balance_30" -> goalsMet.coerceAtMost(30)
                 "boundary_setter" -> appLimitsSet.coerceAtMost(1)
                 "quest_hunter" -> claimedQuests.coerceAtMost(1)
+                "quest_5" -> claimedQuests.coerceAtMost(5)
+                "focus_10" -> focusCount.coerceAtMost(10)
+                "focus_600" -> focusMinutes.coerceAtMost(600)
+                "adaptive_path" -> if (settings.adaptiveGoalsEnabled) 1 else 0
                 "level_3" -> level.coerceAtMost(3)
                 "level_5" -> level.coerceAtMost(5)
                 "level_8" -> level.coerceAtMost(8)

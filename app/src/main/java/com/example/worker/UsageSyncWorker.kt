@@ -17,6 +17,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.local.MindfulPreferences
 import com.example.data.repository.MindfulRepository
+import com.example.widget.ScreenTimeWidgetProvider
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -48,6 +49,12 @@ class UsageSyncWorker(
             repo.initializeAndSync()
 
             val settings = prefs.getSettingsSync()
+            ScreenTimeWidgetProvider.updateAll(
+                context = appContext,
+                todayMinutes = (repo.todaySnapshot.value.totalTimeMillis / 60_000L).toInt(),
+                goalMinutes = settings.dailyGoalMinutes,
+                hasUsagePermission = repo.hasUsagePermission.value
+            )
             if (settings.notificationsEnabled && canPostNotifications()) {
                 val today = LocalDate.now()
                 val todayIso = today.toString()

@@ -11,6 +11,7 @@ import com.example.data.usage.RawUsageEvent
 import com.example.data.usage.UsageSessionReconstructor
 import com.example.data.usage.UsageStatsDataSource
 import com.example.domain.model.AnalyticsCalculator
+import com.example.domain.model.AdaptiveGoalCalculator
 import com.example.domain.model.AppCategory
 import com.example.domain.model.AppUsageItem
 import com.example.domain.model.DetailedAppCategory
@@ -34,6 +35,14 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 class MindfulCoreUnitTests {
+
+    @Test
+    fun adaptiveGoalCalculator_requiresHistoryAndChangesGradually() {
+        assertNull(AdaptiveGoalCalculator.nextGoalMinutes(240, listOf(180, 210)))
+        assertEquals(225, AdaptiveGoalCalculator.nextGoalMinutes(240, listOf(180, 180, 180)))
+        assertEquals(255, AdaptiveGoalCalculator.nextGoalMinutes(240, listOf(600, 600, 600)))
+        assertEquals(60, AdaptiveGoalCalculator.nextGoalMinutes(75, listOf(30, 30, 30)))
+    }
 
     @Test
     fun levelCalculator_progressionAndClamping() {

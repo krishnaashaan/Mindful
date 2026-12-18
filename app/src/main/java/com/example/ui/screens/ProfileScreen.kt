@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Settings
@@ -59,6 +61,7 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
     onOpenAppLimits: () -> Unit,
     onOpenMyProgress: () -> Unit,
+    onOpenAchievements: () -> Unit,
     onRedeemStreakFreeze: () -> Unit = {}
 ) {
     val numberFormat = NumberFormat.getNumberInstance(Locale.getDefault())
@@ -198,6 +201,86 @@ fun ProfileScreen(
                         isYesterdayFrozen = state.isYesterdayFrozen,
                         onRedeemWithXp = onRedeemStreakFreeze
                     )
+                }
+            }
+
+            item {
+                MindfulCard(
+                    onClick = onOpenAchievements,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Your badges",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "${state.unlockedAchievements.size} of ${state.totalAchievements} earned · Tap to view all",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MindfulTheme.colors.mutedText
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "View all badges",
+                            tint = MindfulTheme.colors.mutedText
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    if (state.unlockedAchievements.isEmpty()) {
+                        Text(
+                            "Your first badge is waiting. Try a focus session or set a gentle limit.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MindfulTheme.colors.mutedText
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            state.unlockedAchievements.take(4).forEach { achievement ->
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Surface(
+                                        shape = com.example.ui.theme.SoftCloverShape(),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(46.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = when (achievement.iconKey) {
+                                                    "flame" -> Icons.Rounded.LocalFireDepartment
+                                                    "spark", "star" -> Icons.Rounded.AutoAwesome
+                                                    "mountain", "crown", "trophy" -> Icons.Rounded.EmojiEvents
+                                                    else -> Icons.Rounded.TrackChanges
+                                                },
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        achievement.title,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.AchievementEntity
 import com.example.data.local.DailyUsageEntity
 import com.example.data.local.UserSettings
 import com.example.data.local.XpTransactionEntity
@@ -36,7 +37,9 @@ data class ProfileUiState(
     val hasUsagePermission: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val recentDailyUsage: List<DailyUsageEntity> = emptyList(),
-    val recentXpTransactions: List<XpTransactionEntity> = emptyList()
+    val recentXpTransactions: List<XpTransactionEntity> = emptyList(),
+    val unlockedAchievements: List<AchievementEntity> = emptyList(),
+    val totalAchievements: Int = 0
 )
 
 private data class ProfileStatsBundle(
@@ -60,13 +63,20 @@ class ProfileViewModel @Inject constructor(
         ProfileStatsBundle(settings, xp, goalsMet, focusMins)
     }
 
+    private val badgeBundle = combine(
+        repository.recentXpTransactionsFlow,
+        repository.achievementsFlow
+    ) { recentXp, achievements ->
+        recentXp to achievements
+    }
+
     val uiState: StateFlow<ProfileUiState> = combine(
         coreBundle,
         repository.hasUsagePermission,
         repository.isAccessibilityEnabled,
         repository.recentDailyUsageFlow,
-        repository.recentXpTransactionsFlow
-    ) { bundle, hasPerm, isAccessibilityOn, recentDaily, recentXp ->
+        badgeBundle
+    ) { bundle, hasPerm, isAccessibilityOn, recentDaily, badges ->
         val yesterdayIso = java.time.LocalDate.now().minusDays(1).toString()
         ProfileUiState(
             levelInfo = LevelCalculator.fromXp(bundle.totalXp),
@@ -81,7 +91,9 @@ class ProfileViewModel @Inject constructor(
             hasUsagePermission = hasPerm,
             isAccessibilityEnabled = isAccessibilityOn,
             recentDailyUsage = recentDaily.take(14),
-            recentXpTransactions = recentXp
+            recentXpTransactions = badges.first,
+            unlockedAchievements = badges.second.filter { it.unlocked },
+            totalAchievements = badges.second.size
         )
     }.stateIn(
         scope = viewModelScope,
@@ -123,8 +135,10 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch { repository.setAccentPalette(palette) }
     }
 
-    fun setDailyGoalMinutes(minutes: Int) {
-        viewModelScope.launch { repository.setDailyGoalMinutes(minutes) }
+    fun updateGoals(dailyMinutes: Int, socialMinutes: Int, adaptive: Boolean) {
+        viewModelScope.launch {
+            repository.updateGoals(dailyMinutes, socialMinutes, adaptive)
+        }
     }
 
     fun setSocialLimitMinutes(minutes: Int) {

@@ -469,6 +469,7 @@ private fun MindfulAppRoot(
                                     onOpenSettings = { navController.navigate(SettingsRoute) },
                                     onOpenAppLimits = { navController.navigate(AppLimitsRoute) },
                                     onOpenMyProgress = { navController.navigate(MyProgressRoute) },
+                                    onOpenAchievements = { navController.navigate(AchievementsRoute) },
                                     onRedeemStreakFreeze = profileViewModel::redeemStreakFreeze
                                 )
                             }
@@ -480,9 +481,8 @@ private fun MindfulAppRoot(
                                     onBack = { navController.popBackStack() },
                                     onSelectTheme = profileViewModel::setThemePreference,
                                     onSelectPalette = profileViewModel::setAccentPalette,
-                                    onUpdateGoals = { daily, social ->
-                                        profileViewModel.setDailyGoalMinutes(daily)
-                                        profileViewModel.setSocialLimitMinutes(social)
+                                    onUpdateGoals = { daily, social, adaptive ->
+                                        profileViewModel.updateGoals(daily, social, adaptive)
                                     },
                                     onToggleNotifications = profileViewModel::setNotificationsEnabled,
                                     onUpdateReminderHour = profileViewModel::setReminderHour,
