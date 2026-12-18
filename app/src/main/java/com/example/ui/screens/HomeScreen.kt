@@ -7,7 +7,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,8 +41,6 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,18 +50,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -106,8 +95,7 @@ fun HomeScreen(
     onOpenChallenges: () -> Unit,
     onOpenFocus: () -> Unit,
     onGrantUsageAccess: () -> Unit,
-    onClaimQuest: (String) -> Unit,
-    onPickArtwork: () -> Unit
+    onClaimQuest: (String) -> Unit
 ) {
     Box(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -142,12 +130,6 @@ fun HomeScreen(
                     Text(state.greeting, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
                     Text("Let's wind down mindfully.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground.copy(alpha = .82f))
                 }
-            }
-            item {
-                HomeArtworkCard(
-                    artworkUri = state.homeArtworkUri,
-                    onPickArtwork = onPickArtwork
-                )
             }
             if (!state.hasUsagePermission) item {
                 MindfulCard(onClick = onGrantUsageAccess, containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .88f), borderColor = MaterialTheme.colorScheme.primary.copy(alpha = .35f), modifier = Modifier.testTag("home_permission_banner")) {
@@ -274,60 +256,6 @@ fun HomeScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HomeArtworkCard(artworkUri: String, onPickArtwork: () -> Unit) {
-    val context = LocalContext.current
-    var artwork by remember(artworkUri) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(artworkUri) {
-        artwork = artworkUri.takeIf { it.isNotBlank() }?.let { uri ->
-            runCatching {
-                context.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use {
-                    android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
-                }
-            }.getOrNull()
-        }
-    }
-    MindfulCard(
-        onClick = onPickArtwork,
-        cornerRadius = 26.dp,
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp).testTag("home_artwork_card")
-    ) {
-        Box(modifier = Modifier.fillMaxWidth().height(164.dp)) {
-            if (artwork != null) {
-                Image(
-                    bitmap = artwork!!,
-                    contentDescription = "Your home artwork",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f)))))
-            } else {
-                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))))
-            }
-            Column(modifier = Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                Text(
-                    if (artwork == null) "Make this space yours" else "Your mindful space",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (artwork == null) MaterialTheme.colorScheme.onPrimaryContainer else Color.White
-                )
-                Text(
-                    if (artwork == null) "Add a photo or artwork to your Home" else "Tap to change your artwork",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (artwork == null) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .8f) else Color.White.copy(alpha = .86f)
-                )
-            }
-            Icon(
-                if (artwork == null) Icons.Rounded.AddPhotoAlternate else Icons.Rounded.Edit,
-                contentDescription = null,
-                tint = if (artwork == null) MaterialTheme.colorScheme.primary else Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(24.dp)
-            )
         }
     }
 }

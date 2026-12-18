@@ -1160,7 +1160,6 @@ class MindfulRepository @Inject constructor(
     suspend fun setOnboardingCompleted() = preferences.setOnboardingCompleted(true)
     suspend fun setThemePreference(theme: ThemePreference) = preferences.setThemePreference(theme)
     suspend fun setAccentPalette(palette: AccentPalette) = preferences.setAccentPalette(palette)
-    suspend fun setHomeArtworkUri(uri: String) = preferences.setHomeArtworkUri(uri)
     suspend fun setDailyGoalMinutes(minutes: Int) {
         preferences.setDailyGoalMinutes(minutes)
         withContext(Dispatchers.IO) {

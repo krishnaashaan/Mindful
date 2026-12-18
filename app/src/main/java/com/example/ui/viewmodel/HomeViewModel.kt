@@ -53,8 +53,7 @@ data class HomeUiState(
     val isHardBlockingActive: Boolean = false,
     val configuredLimitsCount: Int = 0,
     val exceededLimitApps: List<AppUsageItem> = emptyList(),
-    val nearLimitApps: List<AppUsageItem> = emptyList(),
-    val homeArtworkUri: String = ""
+    val nearLimitApps: List<AppUsageItem> = emptyList()
 ) {
     val goalProgress: Float
         get() = if (dailyGoalMinutes > 0) {
@@ -185,8 +184,7 @@ class HomeViewModel @Inject constructor(
             isHardBlockingActive = live.isAccessibilityEnabled && core.settings.hardBlockingEnabled,
             configuredLimitsCount = configuredLimitsCount,
             exceededLimitApps = exceededApps,
-            nearLimitApps = nearApps,
-            homeArtworkUri = core.settings.homeArtworkUri
+            nearLimitApps = nearApps
         )
     }
 
@@ -200,10 +198,6 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             repository.claimChallengeReward(challengeId)
         }
-    }
-
-    fun setHomeArtworkUri(uri: String) {
-        viewModelScope.launch { repository.setHomeArtworkUri(uri) }
     }
 
     fun createUsageAccessIntent(): Intent = repository.createUsageAccessIntent()

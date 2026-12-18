@@ -47,8 +47,7 @@ data class UserSettings(
     val hardBlockingEnabled: Boolean = false,
     val blockDistractingDuringFocus: Boolean = true,
     val strictBlockMode: Boolean = false,
-    val accessibilityDisclosureAccepted: Boolean = false,
-    val homeArtworkUri: String = ""
+    val accessibilityDisclosureAccepted: Boolean = false
 )
 
 @Singleton
@@ -83,7 +82,6 @@ class MindfulPreferences @Inject constructor(
         val BLOCK_DISTRACTING_DURING_FOCUS = booleanPreferencesKey("block_distracting_during_focus")
         val STRICT_BLOCK_MODE = booleanPreferencesKey("strict_block_mode")
         val ACCESSIBILITY_DISCLOSURE_ACCEPTED = booleanPreferencesKey("accessibility_disclosure_accepted")
-        val HOME_ARTWORK_URI = stringPreferencesKey("home_artwork_uri")
     }
 
     val settingsFlow: Flow<UserSettings> = context.mindfulDataStore.data.map { prefs ->
@@ -120,8 +118,7 @@ class MindfulPreferences @Inject constructor(
             hardBlockingEnabled = prefs[Keys.HARD_BLOCKING_ENABLED] ?: false,
             blockDistractingDuringFocus = prefs[Keys.BLOCK_DISTRACTING_DURING_FOCUS] ?: true,
             strictBlockMode = prefs[Keys.STRICT_BLOCK_MODE] ?: false,
-            accessibilityDisclosureAccepted = prefs[Keys.ACCESSIBILITY_DISCLOSURE_ACCEPTED] ?: false,
-            homeArtworkUri = prefs[Keys.HOME_ARTWORK_URI] ?: ""
+            accessibilityDisclosureAccepted = prefs[Keys.ACCESSIBILITY_DISCLOSURE_ACCEPTED] ?: false
         )
     }
 
@@ -173,10 +170,6 @@ class MindfulPreferences @Inject constructor(
 
     suspend fun setAccessibilityDisclosureAccepted(accepted: Boolean) {
         context.mindfulDataStore.edit { it[Keys.ACCESSIBILITY_DISCLOSURE_ACCEPTED] = accepted }
-    }
-
-    suspend fun setHomeArtworkUri(uri: String) {
-        context.mindfulDataStore.edit { it[Keys.HOME_ARTWORK_URI] = uri }
     }
 
     suspend fun markCheckInNotified(dateIso: String) {
@@ -263,7 +256,6 @@ class MindfulPreferences @Inject constructor(
             it[Keys.ACTIVE_FOCUS_SESSION_TYPE] = ""
             it[Keys.HARD_BLOCKING_ENABLED] = false
             it[Keys.STRICT_BLOCK_MODE] = false
-            it[Keys.HOME_ARTWORK_URI] = ""
         }
     }
 }
