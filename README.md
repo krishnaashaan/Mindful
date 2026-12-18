@@ -11,9 +11,8 @@
 
 ![GitHub Stars](https://img.shields.io/github/stars/krishnaashaan/Mindful?style=flat)
 ![GitHub Issues](https://img.shields.io/github/issues/krishnaashaan/Mindful)
-![GitHub License](https://img.shields.io/github/license/krishnaashaan/Mindful)
 ![Latest Release](https://img.shields.io/github/v/release/krishnaashaan/Mindful)
-![Downloads](https://img.shields.io/github/downloads/krishnaashaan/Mindful/total)
+
 
 **Offline-first Android Digital Wellbeing, App Blocking & Habit Companion**
 

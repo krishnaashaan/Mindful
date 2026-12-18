@@ -1160,6 +1160,7 @@ class MindfulRepository @Inject constructor(
     suspend fun setOnboardingCompleted() = preferences.setOnboardingCompleted(true)
     suspend fun setThemePreference(theme: ThemePreference) = preferences.setThemePreference(theme)
     suspend fun setAccentPalette(palette: AccentPalette) = preferences.setAccentPalette(palette)
+    suspend fun setHomeArtworkUri(uri: String) = preferences.setHomeArtworkUri(uri)
     suspend fun setDailyGoalMinutes(minutes: Int) {
         preferences.setDailyGoalMinutes(minutes)
         withContext(Dispatchers.IO) {
@@ -1280,6 +1281,8 @@ class MindfulRepository @Inject constructor(
         val todaySnap = _todaySnapshot.value
         val todayTotalMins = (todaySnap.totalTimeMillis / 60_000L).toInt()
         val todayDistractingMins = (todaySnap.distractingTimeMillis / 60_000L).toInt()
+        val todayProductiveMins = (todaySnap.productiveTimeMillis / 60_000L).toInt()
+        val todayLaunches = todaySnap.totalAppLaunches
         val todayFocusCount = dao.getCompletedFocusSessionsSince(todayStartMillis)
         val weekFocusCount = dao.getCompletedFocusSessionsSince(weekStartMillis)
         val hasPermission = _hasUsagePermission.value
@@ -1287,6 +1290,15 @@ class MindfulRepository @Inject constructor(
             dao.getDailyUsageBetween(weekStart.toString(), today.toString())
         } else emptyList()
         val weekGoalsMet = weekRows.count { it.totalMinutes in 1..settings.dailyGoalMinutes }
+        // Use the previous completed days only. This keeps a goal stable throughout today and
+        // makes it achievable: a small improvement over the user's own recent baseline.
+        val recentRows = dao.getDailyUsageBetween(today.minusDays(14).toString(), yesterday.toString())
+            .filter { it.totalMinutes > 0 }
+        val averageRecentMinutes = recentRows.takeLast(7).map { it.totalMinutes }.average()
+        val adaptiveScreenTarget = if (averageRecentMinutes.isNaN()) settings.dailyGoalMinutes else
+            (averageRecentMinutes * 0.90).toInt().coerceIn(30, settings.dailyGoalMinutes)
+        val productiveTarget = recentRows.takeLast(7).map { it.productiveMinutes }.average()
+            .let { if (it.isNaN()) 30 else (it * 0.85).toInt().coerceIn(20, 120) }
 
         fun makeChallenge(
             id: String,
@@ -1370,6 +1382,45 @@ class MindfulRepository @Inject constructor(
                 xp = 25,
                 completed = todayFocusCount >= 1,
                 periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_adaptive_$dailyKey",
+                title = "Beat your usual screen time",
+                description = "A gentle 10% step below your recent average — personalized for you.",
+                type = "DAILY",
+                metricKey = "adaptive_screen_time",
+                current = todayTotalMins,
+                target = adaptiveScreenTarget,
+                unit = "min",
+                xp = 45,
+                completed = hasPermission && todayTotalMins in 1..adaptiveScreenTarget,
+                periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_productive_$dailyKey",
+                title = "Make room for productive time",
+                description = "Reach $productiveTarget minutes in your productive apps today.",
+                type = "DAILY",
+                metricKey = "productive_time",
+                current = todayProductiveMins,
+                target = productiveTarget,
+                unit = "min",
+                xp = 35,
+                completed = hasPermission && todayProductiveMins >= productiveTarget,
+                periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_launches_$dailyKey",
+                title = "Open apps with intention",
+                description = "Keep app switches under 40 today for a calmer, less fragmented day.",
+                type = "DAILY",
+                metricKey = "launches",
+                current = todayLaunches,
+                target = 40,
+                unit = "opens",
+                xp = 30,
+                completed = hasPermission && todayTotalMins > 0 && todayLaunches <= 40,
+                periodKey = dailyKey
             )
         )
 
@@ -1440,6 +1491,19 @@ class MindfulRepository @Inject constructor(
                 unit = "days",
                 xp = 75,
                 completed = settings.currentStreak >= 3,
+                periodKey = weeklyKey
+            ),
+            makeChallenge(
+                id = "weekly_productive_$weeklyKey",
+                title = "Build productive momentum",
+                description = "Log 180 minutes in productive apps this week.",
+                type = "WEEKLY",
+                metricKey = "weekly_productive",
+                current = weekRows.sumOf { it.productiveMinutes } + todayProductiveMins,
+                target = 180,
+                unit = "min",
+                xp = 100,
+                completed = weekRows.sumOf { it.productiveMinutes } + todayProductiveMins >= 180,
                 periodKey = weeklyKey
             )
         )
@@ -1526,7 +1590,14 @@ class MindfulRepository @Inject constructor(
             AchievementEntity("quest_hunter", "Quest Seeker", "Claim your first completed challenge", "SPECIAL", "star", 35, false, null, 0, 1),
             AchievementEntity("level_3", "Mindful Walker", "Reach Level 3 in Mindful", "SPECIAL", "mountain", 60, false, null, 0, 3),
             AchievementEntity("level_5", "Habit Builder", "Reach Level 5 in Mindful", "SPECIAL", "compass", 110, false, null, 0, 5),
-            AchievementEntity("level_8", "Digital Explorer", "Reach Level 8 in Mindful", "SPECIAL", "trophy", 200, false, null, 0, 8)
+            AchievementEntity("level_8", "Digital Explorer", "Reach Level 8 in Mindful", "SPECIAL", "trophy", 200, false, null, 0, 8),
+            AchievementEntity("focus_10", "Flow Finder", "Complete 10 focus sessions", "FOCUS", "target", 120, false, null, 0, 10),
+            AchievementEntity("focus_600", "Deep Practice", "Accumulate 10 hours of focused time", "FOCUS", "spark", 260, false, null, 0, 600),
+            AchievementEntity("streak_30", "Monthly Rhythm", "Maintain a 30-day mindful streak", "STREAKS", "crown", 350, false, null, 0, 30),
+            AchievementEntity("goals_20", "Balance Builder", "Meet your daily goal 20 times", "USAGE", "leaf", 250, false, null, 0, 20),
+            AchievementEntity("limits_3", "Boundary Architect", "Set limits for 3 apps", "USAGE", "shield", 100, false, null, 0, 3),
+            AchievementEntity("quests_10", "Quest Champion", "Claim 10 challenge rewards", "SPECIAL", "star", 180, false, null, 0, 10),
+            AchievementEntity("level_12", "Mindful Master", "Reach Level 12 in Mindful", "SPECIAL", "trophy", 400, false, null, 0, 12)
         )
         dao.insertAchievementsIgnore(catalog)
     }
@@ -1551,16 +1622,23 @@ class MindfulRepository @Inject constructor(
                 "deep_work" -> focusCount.coerceAtMost(5)
                 "zen_hour" -> focusMinutes.coerceAtMost(60)
                 "focus_master" -> focusMinutes.coerceAtMost(300)
+                "focus_10" -> focusCount.coerceAtMost(10)
+                "focus_600" -> focusMinutes.coerceAtMost(600)
                 "streak_3" -> settings.longestStreak.coerceAtMost(3)
                 "week_warrior" -> settings.longestStreak.coerceAtMost(7)
                 "fortnight_calm" -> settings.longestStreak.coerceAtMost(14)
+                "streak_30" -> settings.longestStreak.coerceAtMost(30)
                 "under_control" -> goalsMet.coerceAtMost(3)
                 "digital_balance" -> goalsMet.coerceAtMost(7)
+                "goals_20" -> goalsMet.coerceAtMost(20)
                 "boundary_setter" -> appLimitsSet.coerceAtMost(1)
+                "limits_3" -> appLimitsSet.coerceAtMost(3)
                 "quest_hunter" -> claimedQuests.coerceAtMost(1)
+                "quests_10" -> claimedQuests.coerceAtMost(10)
                 "level_3" -> level.coerceAtMost(3)
                 "level_5" -> level.coerceAtMost(5)
                 "level_8" -> level.coerceAtMost(8)
+                "level_12" -> level.coerceAtMost(12)
                 else -> ach.progressCurrent
             }
 

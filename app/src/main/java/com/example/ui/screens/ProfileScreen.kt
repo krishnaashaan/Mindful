@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,8 @@ import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.components.StaggeredEntrance
 import com.example.ui.components.StreakFreezeCard
 import com.example.ui.components.formatDurationMinutes
+import com.example.ui.components.BreathingHalo
+import com.example.ui.components.gentleFloat
 import com.example.ui.theme.BadgeBerryMuted
 import com.example.ui.theme.MindfulTheme
 import com.example.ui.viewmodel.ProfileUiState
@@ -113,26 +116,44 @@ fun ProfileScreen(
                 }
             }
 
+            if (state.unlockedBadges.isNotEmpty()) {
+                item {
+                    MindfulCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.EmojiEvents, null, tint = MindfulTheme.colors.accentGoldText)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text("Recent badges", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    state.unlockedBadges.joinToString("  •  ") { it.title },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MindfulTheme.colors.mutedText
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 StaggeredEntrance(index = 0) {
                     MindfulCard(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
                         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().gentleFloat()
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(64.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
+                                BreathingHalo(MaterialTheme.colorScheme.primary, Modifier.size(64.dp))
+                                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         text = "${state.levelInfo.level}",
                                         style = MaterialTheme.typography.headlineSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
+                                }
                                 }
                             }
                             Spacer(modifier = Modifier.width(16.dp))

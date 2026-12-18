@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -44,6 +45,8 @@ import com.example.ui.components.MindfulCard
 import com.example.ui.components.MindfulSegmentedPill
 import com.example.ui.components.XpPillBadge
 import com.example.ui.components.formatDurationMinutes
+import com.example.ui.components.gentleFloat
+import com.example.ui.components.StaggeredEntrance
 import com.example.ui.theme.MindfulTheme
 import com.example.ui.viewmodel.ChallengesUiState
 
@@ -127,7 +130,7 @@ fun ChallengesScreen(
                 MindfulCard(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().gentleFloat()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -166,6 +169,22 @@ fun ChallengesScreen(
             if (state.selectedTab == ChallengeType.DAILY) {
                 item {
                     MindfulCard(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Adaptive quests learn from your recent on-device habits and set a gentle next step — never a one-size-fits-all target.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            if (state.selectedTab == ChallengeType.DAILY) {
+                item {
+                    MindfulCard(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -190,12 +209,14 @@ fun ChallengesScreen(
                 }
             }
 
-            items(activeList, key = { it.id }) { challenge ->
-                ChallengeCard(
-                    challenge = challenge,
-                    onClaim = { onClaimChallenge(challenge.id) },
-                    onStartFocus = onOpenFocusTimer
-                )
+            itemsIndexed(activeList, key = { _, item -> item.id }) { index, challenge ->
+                StaggeredEntrance(index = index) {
+                    ChallengeCard(
+                        challenge = challenge,
+                        onClaim = { onClaimChallenge(challenge.id) },
+                        onStartFocus = onOpenFocusTimer
+                    )
+                }
             }
 
             // Focus Session Summary Card at bottom of Challenges
@@ -258,9 +279,9 @@ private fun ChallengeCard(
     onStartFocus: () -> Unit
 ) {
     val icon = when (challenge.metricKey) {
-        "screen_time", "weekly_goals" -> Icons.Rounded.TrackChanges
+        "screen_time", "weekly_goals", "adaptive_screen_time", "launches" -> Icons.Rounded.TrackChanges
         "social_time" -> Icons.Rounded.HourglassTop
-        "weekly_streak" -> Icons.Rounded.LocalFireDepartment
+        "weekly_streak", "productive_time" -> Icons.Rounded.LocalFireDepartment
         else -> Icons.Rounded.Timer
     }
     val iconTint = when (challenge.metricKey) {
@@ -269,7 +290,7 @@ private fun ChallengeCard(
         else -> MaterialTheme.colorScheme.primary
     }
 
-    val isMinuteBudget = challenge.unitLabel == "min"
+    val isMinuteBudget = challenge.metricKey in setOf("screen_time", "social_time", "adaptive_screen_time")
     val isOverBudget = isMinuteBudget && challenge.currentValue > challenge.targetValue
     val rawRatio = if (challenge.targetValue > 0) {
         challenge.currentValue.toFloat() / challenge.targetValue.toFloat()
