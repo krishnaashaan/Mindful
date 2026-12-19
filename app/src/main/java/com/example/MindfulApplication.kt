@@ -17,7 +17,7 @@ class MindfulApplication : Application() {
 
     fun schedulePeriodicUsageSync() {
         runCatching {
-            val request = PeriodicWorkRequestBuilder<UsageSyncWorker>(1, TimeUnit.HOURS).build()
+            val request = PeriodicWorkRequestBuilder<UsageSyncWorker>(30, TimeUnit.MINUTES).build()
             WorkManager.getInstance(this).enqueueUniquePeriodicWork(
                 UsageSyncWorker.WORK_NAME,
                 ExistingPeriodicWorkPolicy.UPDATE,

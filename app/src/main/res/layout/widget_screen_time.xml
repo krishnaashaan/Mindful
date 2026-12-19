@@ -12,8 +12,8 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="TODAY\'S SCREEN TIME"
-        android:textColor="#625F72"
+        android:text="MINDFUL  /  DAILY USAGE"
+        android:textColor="#C8BBD8"
         android:textSize="11sp"
         android:textStyle="bold" />
 
@@ -22,15 +22,15 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingTop="4dp">
+        android:paddingTop="2dp">
 
         <TextView
             android:id="@+id/widget_screen_time_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="--"
-            android:textColor="#272433"
-            android:textSize="28sp"
+            android:textColor="#FFF7F5"
+            android:textSize="30sp"
             android:textStyle="bold" />
 
         <TextView
@@ -38,8 +38,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="of 4h daily goal"
-            android:textColor="#625F72"
+            android:text="of 4h"
+            android:textColor="#D0C6D9"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -52,17 +52,83 @@
         android:indeterminate="false"
         android:max="100"
         android:progress="0"
-        android:progressBackgroundTint="#DAD7E4"
-        android:progressTint="#6D5BD0" />
+        android:progressBackgroundTint="#493B56"
+        android:progressTint="#FF9B91" />
+
+    <TextView
+        android:id="@+id/widget_screen_time_comparison"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:text="Your screen time today"
+        android:textColor="#F4B6A6"
+        android:textSize="12sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="MOST USED"
+        android:textColor="#C8BBD8"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp">
+
+        <ImageView
+            android:id="@+id/widget_app_icon_1"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/widget_app_icon_2"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/widget_app_icon_3"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/widget_app_icon_4"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/widget_app_icon_5"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/widget_screen_time_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:ellipsize="end"
-        android:maxLines="1"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:text="Open Mindful to connect usage access"
-        android:textColor="#625F72"
-        android:textSize="12sp" />
+        android:visibility="gone" />
 </LinearLayout>

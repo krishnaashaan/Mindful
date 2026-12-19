@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.util.Log
 import android.widget.RemoteViews
 import com.example.MainActivity
@@ -13,6 +16,7 @@ import com.example.R
 import com.example.data.local.MindfulDao
 import com.example.data.local.MindfulPreferences
 import com.example.data.usage.UsageStatsDataSource
+import com.example.domain.model.AppUsageItem
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -36,6 +40,7 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        if (appWidgetIds.isEmpty()) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -43,17 +48,22 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                     context.applicationContext,
                     WidgetEntryPoint::class.java
                 )
-                val usageStatsDataSource = entryPoint.usageStatsDataSource()
-                val overrides = entryPoint.dao().getAppOverridesSync().associateBy { it.packageName }
-                val todaySnapshot = usageStatsDataSource.queryDaySnapshot(LocalDate.now(), overrides)
+                val dataSource = entryPoint.usageStatsDataSource()
+                val dao = entryPoint.dao()
+                val overrides = dao.getAppOverridesSync().associateBy { it.packageName }
+                val today = LocalDate.now()
+                val snapshot = dataSource.queryDaySnapshot(today, overrides)
+                val yesterday = dataSource.queryDaySnapshot(today.minusDays(1), overrides)
                 val settings = entryPoint.preferences().getSettingsSync()
                 updateWidgets(
                     context = context,
-                    appWidgetManager = appWidgetManager,
-                    appWidgetIds = appWidgetIds,
-                    todayMinutes = (todaySnapshot.totalTimeMillis / 60_000L).toInt(),
+                    manager = appWidgetManager,
+                    ids = appWidgetIds,
+                    todayMinutes = (snapshot.totalTimeMillis / 60_000L).toInt(),
                     goalMinutes = settings.dailyGoalMinutes,
-                    hasUsagePermission = usageStatsDataSource.hasUsageStatsPermission()
+                    hasUsagePermission = dataSource.hasUsageStatsPermission(),
+                    yesterdayMinutes = (yesterday.totalTimeMillis / 60_000L).toInt(),
+                    topApps = snapshot.apps.sortedByDescending { it.totalTimeMillis }.take(5)
                 )
             } catch (exception: Exception) {
                 Log.e(TAG, "Unable to refresh screen-time widget", exception)
@@ -65,35 +75,47 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "ScreenTimeWidget"
+        private const val PREFERENCES = "screen_time_widget_preferences"
+        private const val STYLE_PREFIX = "widget_style_"
 
-        fun updateAll(
-            context: Context,
-            todayMinutes: Int,
-            goalMinutes: Int,
-            hasUsagePermission: Boolean
-        ) {
+        fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, ScreenTimeWidgetProvider::class.java)
-            updateWidgets(
-                context = context,
-                appWidgetManager = manager,
-                appWidgetIds = manager.getAppWidgetIds(component),
-                todayMinutes = todayMinutes,
-                goalMinutes = goalMinutes,
-                hasUsagePermission = hasUsagePermission
-            )
+            val ids = manager.getAppWidgetIds(component)
+            if (ids.isNotEmpty()) {
+                context.sendBroadcast(Intent(context, ScreenTimeWidgetProvider::class.java).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                })
+            }
+        }
+
+        fun requestRefresh(context: Context, widgetId: Int) {
+            val intent = Intent(context, ScreenTimeWidgetProvider::class.java).apply {
+                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(widgetId))
+            }
+            context.sendBroadcast(intent)
+        }
+
+        fun saveStyle(context: Context, widgetId: Int, style: Int) {
+            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .edit()
+                .putInt("$STYLE_PREFIX$widgetId", style)
+                .apply()
         }
 
         private fun updateWidgets(
             context: Context,
-            appWidgetManager: AppWidgetManager,
-            appWidgetIds: IntArray,
+            manager: AppWidgetManager,
+            ids: IntArray,
             todayMinutes: Int,
             goalMinutes: Int,
-            hasUsagePermission: Boolean
+            hasUsagePermission: Boolean,
+            yesterdayMinutes: Int,
+            topApps: List<AppUsageItem>
         ) {
-            if (appWidgetIds.isEmpty()) return
-
+            if (ids.isEmpty()) return
             val openAppIntent = PendingIntent.getActivity(
                 context,
                 0,
@@ -105,27 +127,86 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             val safeGoal = goalMinutes.coerceAtLeast(1)
             val progress = (todayMinutes * 100 / safeGoal).coerceIn(0, 100)
             val remaining = (goalMinutes - todayMinutes).coerceAtLeast(0)
-            val views = RemoteViews(context.packageName, R.layout.widget_screen_time).apply {
-                setTextViewText(
-                    R.id.widget_screen_time_value,
-                    if (hasUsagePermission) formatMinutes(todayMinutes) else "--"
-                )
-                setTextViewText(
-                    R.id.widget_screen_time_goal,
-                    "of ${formatMinutes(goalMinutes)} daily goal"
-                )
-                setTextViewText(
-                    R.id.widget_screen_time_status,
-                    when {
-                        !hasUsagePermission -> "Open Mindful to connect usage access"
-                        remaining > 0 -> "${formatMinutes(remaining)} remaining today"
-                        else -> "Daily goal reached — take a mindful break"
-                    }
-                )
-                setProgressBar(R.id.widget_screen_time_progress, 100, progress, false)
-                setOnClickPendingIntent(R.id.widget_screen_time_root, openAppIntent)
+            val delta = yesterdayMinutes - todayMinutes
+            val yesterdayLabel = when {
+                yesterdayMinutes <= 0 -> "Your screen time today"
+                delta > 0 -> "${formatMinutes(delta)} less than yesterday"
+                delta < 0 -> "${formatMinutes(-delta)} more than yesterday"
+                else -> "Same as yesterday"
             }
-            appWidgetManager.updateAppWidget(appWidgetIds, views)
+            val styles = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+
+            ids.forEach { id ->
+                val style = styles.getInt("$STYLE_PREFIX$id", WidgetStyle.OVERVIEW)
+                val layout = WidgetStyle.layoutFor(style)
+                val views = RemoteViews(context.packageName, layout).apply {
+                    setTextViewText(
+                        R.id.widget_screen_time_value,
+                        if (hasUsagePermission) formatMinutes(todayMinutes) else "--"
+                    )
+                    setTextViewText(
+                        R.id.widget_screen_time_goal,
+                        if (style == WidgetStyle.GOAL) "$progress% of ${formatMinutes(goalMinutes)}"
+                        else "of ${formatMinutes(goalMinutes)}"
+                    )
+                    setTextViewText(
+                        R.id.widget_screen_time_status,
+                        when {
+                            !hasUsagePermission -> "Connect usage access in Mindful"
+                            remaining > 0 -> "${formatMinutes(remaining)} left today"
+                            else -> "Daily goal reached"
+                        }
+                    )
+                    setProgressBar(R.id.widget_screen_time_progress, 100, progress, false)
+                    setOnClickPendingIntent(R.id.widget_screen_time_root, openAppIntent)
+                    when (style) {
+                        WidgetStyle.OVERVIEW -> {
+                            setTextViewText(R.id.widget_screen_time_comparison, yesterdayLabel)
+                            topApps.forEachIndexed { index, app ->
+                                val iconId = WidgetStyle.appIconIds[index]
+                                try {
+                                    setImageViewBitmap(iconId, appIcon(context, app.packageName))
+                                    setViewVisibility(iconId, android.view.View.VISIBLE)
+                                } catch (exception: PackageManager.NameNotFoundException) {
+                                    Log.w(TAG, "App icon unavailable for ${app.packageName}", exception)
+                                    setViewVisibility(iconId, android.view.View.GONE)
+                                }
+                            }
+                        }
+                        WidgetStyle.COMPACT ->
+                            setTextViewText(R.id.widget_screen_time_status, yesterdayLabel)
+                        WidgetStyle.MINIMAL ->
+                            setTextViewText(R.id.widget_screen_time_status, yesterdayLabel)
+                        WidgetStyle.NATURE ->
+                            setTextViewText(
+                                R.id.widget_screen_time_status,
+                                if (hasUsagePermission) "${formatMinutes(remaining)} left to your goal"
+                                else "Connect usage access in Mindful"
+                            )
+                        WidgetStyle.ANALOG -> {
+                            setTextViewText(
+                                R.id.widget_screen_time_status,
+                                when {
+                                    !hasUsagePermission -> "Connect usage access in Mindful"
+                                    remaining > 0 -> "Under your daily goal"
+                                    else -> "Daily goal reached"
+                                }
+                            )
+                        }
+                    }
+                }
+                manager.updateAppWidget(id, views)
+            }
+        }
+
+        private fun appIcon(context: Context, packageName: String): Bitmap {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            val size = (48 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, size, size)
+                drawable.draw(canvas)
+            }
         }
 
         private fun formatMinutes(minutes: Int): String {
@@ -138,5 +219,40 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                 else -> "${hours}h ${remainder}m"
             }
         }
+    }
+}
+
+object WidgetStyle {
+    const val OVERVIEW = 0
+    const val GOAL = 1
+    const val COMPACT = 2
+    const val MINIMAL = 3
+    const val NATURE = 4
+    const val ANALOG = 5
+
+    val appIconIds = listOf(
+        R.id.widget_app_icon_1,
+        R.id.widget_app_icon_2,
+        R.id.widget_app_icon_3,
+        R.id.widget_app_icon_4,
+        R.id.widget_app_icon_5
+    )
+
+    val labels = listOf(
+        "Usage Overview",
+        "Goal Progress",
+        "Compact",
+        "Minimal",
+        "Nature",
+        "Analog"
+    )
+
+    fun layoutFor(style: Int): Int = when (style) {
+        GOAL -> R.layout.widget_screen_time_goal
+        COMPACT -> R.layout.widget_screen_time_compact
+        MINIMAL -> R.layout.widget_screen_time_minimal
+        NATURE -> R.layout.widget_screen_time_nature
+        ANALOG -> R.layout.widget_screen_time_analog
+        else -> R.layout.widget_screen_time
     }
 }

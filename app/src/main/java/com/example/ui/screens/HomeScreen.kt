@@ -82,6 +82,7 @@ import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.theme.MindfulTheme
 import com.example.ui.theme.expressiveGroupedCardShape
 import com.example.ui.viewmodel.HomeUiState
+import java.time.LocalDate
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -101,10 +102,12 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        val artworkVariant = remember { LocalDate.now().dayOfYear % 4 }
         ScandinavianForestLandscape(
-            modifier = Modifier.fillMaxWidth().height(310.dp).align(Alignment.TopCenter),
+            modifier = Modifier.fillMaxWidth().height(390.dp).align(Alignment.TopCenter),
             bottomFadeColor = MaterialTheme.colorScheme.background,
-            alpha = 0.72f
+            alpha = 0.96f,
+            variant = artworkVariant
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize().widthIn(max = 640.dp),

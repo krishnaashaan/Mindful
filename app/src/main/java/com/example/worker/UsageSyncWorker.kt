@@ -49,12 +49,7 @@ class UsageSyncWorker(
             repo.initializeAndSync()
 
             val settings = prefs.getSettingsSync()
-            ScreenTimeWidgetProvider.updateAll(
-                context = appContext,
-                todayMinutes = (repo.todaySnapshot.value.totalTimeMillis / 60_000L).toInt(),
-                goalMinutes = settings.dailyGoalMinutes,
-                hasUsagePermission = repo.hasUsagePermission.value
-            )
+            ScreenTimeWidgetProvider.updateAll(appContext)
             if (settings.notificationsEnabled && canPostNotifications()) {
                 val today = LocalDate.now()
                 val todayIso = today.toString()

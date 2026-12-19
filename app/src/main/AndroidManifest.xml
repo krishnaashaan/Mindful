@@ -53,6 +53,11 @@
                 android:resource="@xml/screen_time_widget_info" />
         </receiver>
 
+        <activity
+            android:name=".widget.ScreenTimeWidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MyApplication" />
+
         <service
             android:name=".data.blocker.MindfulAccessibilityService"
             android:exported="false"

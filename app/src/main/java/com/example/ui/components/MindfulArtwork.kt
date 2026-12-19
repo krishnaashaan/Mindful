@@ -44,17 +44,50 @@ fun ScandinavianForestLandscape(
     modifier: Modifier = Modifier,
     showSun: Boolean = true,
     bottomFadeColor: Color = MaterialTheme.colorScheme.background,
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    variant: Int = 0
 ) {
+    val scene = Math.floorMod(variant, 4)
     val isLavender = MindfulTheme.colors.isLavenderPalette
-    val skyTop = if (isLavender) com.example.ui.theme.TwilightSkyTop else ForestSkyTop
-    val skyHorizon = if (isLavender) com.example.ui.theme.TwilightSkyHorizon else ForestSkyHorizon
-    val sunGlow = if (isLavender) com.example.ui.theme.TwilightSunGlow else ForestSunGlow
-    val sunCore = if (isLavender) com.example.ui.theme.TwilightSunCore else ForestSunCore
-    val mountainFar = if (isLavender) com.example.ui.theme.TwilightMountainFar else ForestMountainFar
-    val mountainMid = if (isLavender) com.example.ui.theme.TwilightMountainMid else ForestMountainMid
-    val mountainNear = if (isLavender) com.example.ui.theme.TwilightMountainNear else ForestMountainNear
-    val pineSil = if (isLavender) com.example.ui.theme.TwilightPineSilhouette else ForestPineSilhouette
+    val palette = when (scene) {
+        1 -> listOf(
+            Color(0xFF071923), Color(0xFF17434B), Color(0xFF77C4A5), Color(0xFFB7F0CA),
+            Color(0xFF183D46), Color(0xFF17333C), Color(0xFF10252D), Color(0xFF091A22)
+        )
+        2 -> listOf(
+            Color(0xFF10172D), Color(0xFF37385E), Color(0xFFB9A7F2), Color(0xFFE7DDFC),
+            Color(0xFF292E50), Color(0xFF202641), Color(0xFF171E35), Color(0xFF0B1428)
+        )
+        3 -> listOf(
+            ForestSkyTop, ForestSkyHorizon, ForestSunGlow, ForestSunCore,
+            ForestMountainFar, ForestMountainMid, ForestMountainNear, ForestPineSilhouette
+        )
+        else -> if (isLavender) {
+            listOf(
+                com.example.ui.theme.TwilightSkyTop,
+                com.example.ui.theme.TwilightSkyHorizon,
+                com.example.ui.theme.TwilightSunGlow,
+                com.example.ui.theme.TwilightSunCore,
+                com.example.ui.theme.TwilightMountainFar,
+                com.example.ui.theme.TwilightMountainMid,
+                com.example.ui.theme.TwilightMountainNear,
+                com.example.ui.theme.TwilightPineSilhouette
+            )
+        } else {
+            listOf(
+                ForestSkyTop, ForestSkyHorizon, ForestSunGlow, ForestSunCore,
+                ForestMountainFar, ForestMountainMid, ForestMountainNear, ForestPineSilhouette
+            )
+        }
+    }
+    val skyTop = palette[0]
+    val skyHorizon = palette[1]
+    val sunGlow = palette[2]
+    val sunCore = palette[3]
+    val mountainFar = palette[4]
+    val mountainMid = palette[5]
+    val mountainNear = palette[6]
+    val pineSil = palette[7]
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -72,8 +105,30 @@ fun ScandinavianForestLandscape(
             size = size
         )
 
-        if (showSun) {
-            val sunCenter = Offset(w * 0.78f, h * 0.42f)
+        if (showSun && scene == 1) {
+            val auroraOne = Path().apply {
+                moveTo(w * 0.08f, h * 0.32f)
+                quadraticTo(w * 0.36f, h * 0.06f, w * 0.62f, h * 0.28f)
+                quadraticTo(w * 0.82f, h * 0.42f, w, h * 0.16f)
+            }
+            val auroraTwo = Path().apply {
+                moveTo(0f, h * 0.44f)
+                quadraticTo(w * 0.36f, h * 0.18f, w * 0.68f, h * 0.38f)
+                quadraticTo(w * 0.84f, h * 0.48f, w, h * 0.34f)
+            }
+            drawPath(
+                auroraOne,
+                color = sunCore.copy(alpha = 0.36f * alpha),
+                style = Stroke(width = w * 0.055f, cap = StrokeCap.Round)
+            )
+            drawPath(
+                auroraTwo,
+                color = sunGlow.copy(alpha = 0.26f * alpha),
+                style = Stroke(width = w * 0.035f, cap = StrokeCap.Round)
+            )
+        } else if (showSun) {
+            val sunCenter = Offset(if (scene == 3) w * 0.28f else w * 0.78f, h * 0.42f)
+            val celestialRadius = if (scene == 2) w * 0.045f else w * 0.068f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -89,9 +144,19 @@ fun ScandinavianForestLandscape(
             )
             drawCircle(
                 color = sunCore.copy(alpha = 0.94f * alpha),
-                radius = w * 0.068f,
+                radius = celestialRadius,
                 center = sunCenter
             )
+            if (scene == 2) {
+                listOf(
+                    Offset(w * 0.18f, h * 0.24f),
+                    Offset(w * 0.34f, h * 0.17f),
+                    Offset(w * 0.56f, h * 0.31f),
+                    Offset(w * 0.88f, h * 0.28f)
+                ).forEach { star ->
+                    drawCircle(sunCore.copy(alpha = 0.75f * alpha), w * 0.004f, star)
+                }
+            }
         }
 
         val farRidge = Path().apply {
@@ -131,7 +196,7 @@ fun ScandinavianForestLandscape(
         }
         drawPath(nearHill, color = mountainNear.copy(alpha = 0.96f * alpha))
 
-        val towerX = w * 0.78f
+        val towerX = if (scene == 3) w * 0.28f else w * 0.78f
         val towerBaseY = h * 0.78f
         val towerTopY = h * 0.69f
         val towerColor = pineSil.copy(alpha = 0.92f * alpha)
