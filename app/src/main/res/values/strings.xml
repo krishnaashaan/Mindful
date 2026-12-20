@@ -16,9 +16,11 @@
 
     <string name="nav_home">Home</string>
     <string name="nav_stats">Stats</string>
-    <string name="nav_challenges">Quests</string>
+    <string name="nav_challenges">Goals</string>
     <string name="nav_achievements">Badges</string>
-    <string name="nav_profile">Profile</string>
+    <string name="nav_profile">You</string>
+    <string name="nav_focus">Focus</string>
+    <string name="nav_limits">Limits</string>
 
     <string name="home_screen_time_title">Today\'s Screen Time</string>
     <string name="home_daily_goals_title">Daily Goals</string>

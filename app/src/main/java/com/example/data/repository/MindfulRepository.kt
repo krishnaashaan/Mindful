@@ -1316,13 +1316,36 @@ class MindfulRepository @Inject constructor(
         val todaySnap = _todaySnapshot.value
         val todayTotalMins = (todaySnap.totalTimeMillis / 60_000L).toInt()
         val todayDistractingMins = (todaySnap.distractingTimeMillis / 60_000L).toInt()
+        val productiveAppCount = todaySnap.apps.count {
+            it.category == AppCategory.PRODUCTIVE && it.totalTimeMillis > 0L
+        }
         val todayFocusCount = dao.getCompletedFocusSessionsSince(todayStartMillis)
         val weekFocusCount = dao.getCompletedFocusSessionsSince(weekStartMillis)
         val hasPermission = _hasUsagePermission.value
+        val morningEndMillis = today.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val morningWindowComplete = LocalTime.now(zone) >= LocalTime.of(10, 0)
+        val socialBeforeTenMillis = if (hasPermission && morningWindowComplete) {
+            usageStatsDataSource.queryUsageSnapshot(
+                startMillis = todayStartMillis,
+                endMillis = morningEndMillis,
+                overrides = dao.getAppOverridesSync().associateBy { it.packageName },
+                allowAggregatedFallback = false
+            ).apps
+                .filter { it.detailedCategory == DetailedAppCategory.SOCIAL }
+                .sumOf { it.totalTimeMillis }
+        } else 0L
         val weekRows = if (hasPermission) {
             dao.getDailyUsageBetween(weekStart.toString(), today.toString())
         } else emptyList()
         val weekGoalsMet = weekRows.count { it.totalMinutes in 1..settings.dailyGoalMinutes }
+        val weekScreenTimeMinutes = weekRows.sumOf { it.totalMinutes }
+        val weekScreenTimeTarget = settings.dailyGoalMinutes * 7
+        val weekScreenTimeTargetText = if (weekScreenTimeTarget % 60 == 0) {
+            "${weekScreenTimeTarget / 60}h"
+        } else {
+            "${weekScreenTimeTarget / 60}h ${weekScreenTimeTarget % 60}m"
+        }
+        val weekEnd = weekStart.plusDays(6)
 
         fun makeChallenge(
             id: String,
@@ -1408,6 +1431,32 @@ class MindfulRepository @Inject constructor(
                 periodKey = dailyKey
             ),
             makeChallenge(
+                id = "daily_productive_apps_$dailyKey",
+                title = "Use 2 productive apps",
+                description = "Spend time in at least two apps you marked as productive.",
+                type = "DAILY",
+                metricKey = "productive_apps",
+                current = productiveAppCount,
+                target = 2,
+                unit = "apps",
+                xp = 10,
+                completed = hasPermission && productiveAppCount >= 2,
+                periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_social_before_ten_$dailyKey",
+                title = "No social media before 10 AM",
+                description = "Start the morning with a little space before opening social apps.",
+                type = "DAILY",
+                metricKey = "social_before_ten",
+                current = if (socialBeforeTenMillis == 0L && morningWindowComplete) 1 else 0,
+                target = 1,
+                unit = "goal",
+                xp = 10,
+                completed = hasPermission && morningWindowComplete && socialBeforeTenMillis == 0L,
+                periodKey = dailyKey
+            ),
+            makeChallenge(
                 id = "daily_evening_$dailyKey",
                 title = "Keep late-night screen time under 30 minutes",
                 description = "Give your evening a calmer finish by limiting usage after 10 PM.",
@@ -1465,6 +1514,20 @@ class MindfulRepository @Inject constructor(
         }
 
         val weeklyList = listOf(
+            makeChallenge(
+                id = "weekly_screen_time_$weeklyKey",
+                title = "Stay under $weekScreenTimeTargetText this week",
+                description = "Keep your total screen time within seven daily goals.",
+                type = "WEEKLY",
+                metricKey = "weekly_screen_time",
+                current = weekScreenTimeMinutes,
+                target = weekScreenTimeTarget,
+                unit = "min",
+                xp = 120,
+                completed = hasPermission && today == weekEnd &&
+                    weekScreenTimeMinutes in 1..weekScreenTimeTarget,
+                periodKey = weeklyKey
+            ),
             makeChallenge(
                 id = "weekly_goals_$weeklyKey",
                 title = "Meet your daily goal 5 times",

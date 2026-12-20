@@ -15,42 +15,39 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.MindfulCard
+import com.example.ui.components.AnimatedLinearProgress
+import com.example.ui.components.MindfulCrestMark
 import com.example.ui.components.ScandinavianForestLandscape
-import com.example.ui.components.StaggeredEntrance
-import com.example.ui.components.StreakFreezeCard
-import com.example.ui.components.formatDurationMinutes
-import com.example.ui.components.BreathingHalo
-import com.example.ui.components.gentleFloat
-import com.example.ui.theme.BadgeBerryMuted
 import com.example.ui.theme.MindfulTheme
+import com.example.ui.theme.ScallopedCookieShape
 import com.example.ui.viewmodel.ProfileUiState
 import java.text.NumberFormat
 import java.util.Locale
@@ -64,7 +61,10 @@ fun ProfileScreen(
     onOpenAchievements: () -> Unit,
     onRedeemStreakFreeze: () -> Unit = {}
 ) {
-    val numberFormat = NumberFormat.getNumberInstance(Locale.getDefault())
+    var showAboutDialog by remember { mutableStateOf(false) }
+    var showFreezeConfirmation by remember { mutableStateOf(false) }
+    val numberFormat = remember { NumberFormat.getNumberInstance(Locale.getDefault()) }
+    val xpRemaining = (state.levelInfo.nextLevelTargetXp - state.levelInfo.totalXp).coerceAtLeast(0)
 
     Box(
         modifier = Modifier
@@ -72,319 +72,280 @@ fun ProfileScreen(
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
-        ScandinavianForestLandscape(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(250.dp)
-                .align(Alignment.BottomCenter),
-            bottomFadeColor = MaterialTheme.colorScheme.background,
-            alpha = 0.40f
-        )
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp)
                 ) {
-                    Column {
+                    ScandinavianForestLandscape(
+                        modifier = Modifier.fillMaxSize(),
+                        bottomFadeColor = MaterialTheme.colorScheme.background,
+                        alpha = 1f,
+                        variant = 2
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 12.dp, bottom = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(
                             text = "You",
-                            style = MaterialTheme.typography.headlineLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_title"),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Surface(
+                            shape = ScallopedCookieShape(lobes = 12, amplitudeFraction = 0.045f),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
+                            border = androidx.compose.foundation.BorderStroke(
+                                2.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                            ),
+                            modifier = Modifier.size(94.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                MindfulCrestMark(
+                                    modifier = Modifier.size(50.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    sunColor = MindfulTheme.colors.accentGold
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Mindful Explorer",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Your progress, at a glance",
+                            text = "Level ${state.levelInfo.level} · ${numberFormat.format(state.levelInfo.totalXp)} XP",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MindfulTheme.colors.mutedText
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.86f)
                         )
-                    }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier.testTag("profile_settings_icon_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = "Open settings",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                }
-            }
-
-            item {
-                StaggeredEntrance(index = 0) {
-                    MindfulCard(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
-                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                        modifier = Modifier.fillMaxWidth().gentleFloat()
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
-                                BreathingHalo(MaterialTheme.colorScheme.primary, Modifier.size(64.dp))
-                                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp)) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "${state.levelInfo.level}",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("LEVEL ${state.levelInfo.level}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                Text(state.levelInfo.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                com.example.ui.components.AnimatedLinearProgress(
-                                    progress = state.levelInfo.progressFraction.coerceAtLeast(0.03f),
-                                    height = 8.dp,
-                                    fillColor = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(7.dp))
-                                Text(
-                                    text = "${numberFormat.format(state.levelInfo.totalXp)} / ${numberFormat.format(state.levelInfo.nextLevelTargetXp)} XP to next level",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MindfulTheme.colors.mutedText
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3 Summary Stat Tiles: Day Streak | Goals Met | Focus Time
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ProfileMetricTile(
-                        icon = Icons.Rounded.LocalFireDepartment,
-                        iconTint = MindfulTheme.colors.streakWarm,
-                        value = "${state.currentStreak}",
-                        label = "Day Streak",
-                        modifier = Modifier.weight(1f)
-                    )
-                    ProfileMetricTile(
-                        icon = Icons.Rounded.TrackChanges,
-                        iconTint = BadgeBerryMuted,
-                        value = "${state.goalsMetCount}",
-                        label = "Goals Met",
-                        modifier = Modifier.weight(1f)
-                    )
-                    ProfileMetricTile(
-                        icon = Icons.Rounded.Timer,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        value = formatDurationMinutes(state.totalFocusMinutes),
-                        label = "Focus Time",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // Duolingo-style Streak Freeze Protection Card
-            item {
-                StaggeredEntrance(index = 1) {
-                    StreakFreezeCard(
-                        freezeCount = state.streakFreezeCount,
-                        currentStreak = state.currentStreak,
-                        spendableXp = state.spendableXp,
-                        isYesterdayFrozen = state.isYesterdayFrozen,
-                        onRedeemWithXp = onRedeemStreakFreeze
-                    )
-                }
-            }
-
-            item {
-                MindfulCard(
-                    onClick = onOpenAchievements,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Your badges",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                        Spacer(Modifier.height(10.dp))
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            AnimatedLinearProgress(
+                                progress = state.levelInfo.progressFraction.coerceAtLeast(0.03f),
+                                height = 8.dp,
+                                fillColor = MaterialTheme.colorScheme.secondary
                             )
+                            Spacer(Modifier.height(5.dp))
                             Text(
-                                "${state.unlockedAchievements.size} of ${state.totalAchievements} earned · Tap to view all",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "${numberFormat.format(xpRemaining)} XP to Level ${state.levelInfo.level + 1}",
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MindfulTheme.colors.mutedText
                             )
                         }
-                        Icon(
-                            Icons.Rounded.ChevronRight,
-                            contentDescription = "View all badges",
-                            tint = MindfulTheme.colors.mutedText
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    if (state.unlockedAchievements.isEmpty()) {
-                        Text(
-                            "Your first badge is waiting. Try a focus session or set a gentle limit.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MindfulTheme.colors.mutedText
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            state.unlockedAchievements.take(4).forEach { achievement ->
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Surface(
-                                        shape = com.example.ui.theme.SoftCloverShape(),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(46.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = when (achievement.iconKey) {
-                                                    "flame" -> Icons.Rounded.LocalFireDepartment
-                                                    "spark", "star" -> Icons.Rounded.AutoAwesome
-                                                    "mountain", "crown", "trophy" -> Icons.Rounded.EmojiEvents
-                                                    else -> Icons.Rounded.TrackChanges
-                                                },
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        achievement.title,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
 
-            // Menu List Card
             item {
-                MindfulCard(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    ProfileMenuRow(
-                        icon = Icons.Rounded.BarChart,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        title = "My Progress",
-                        subtitle = "Trends, streaks, and XP history",
-                        testTag = "profile_my_progress_row",
-                        onClick = onOpenMyProgress
+                    ProfileStatTile(
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        value = state.currentStreak.toString(),
+                        label = "Day streak",
+                        tint = MindfulTheme.colors.streakWarm,
+                        modifier = Modifier.weight(1f)
                     )
-                    HorizontalDivider(
-                        color = MindfulTheme.colors.cardBorder,
-                        modifier = Modifier.padding(horizontal = 18.dp)
+                    ProfileStatTile(
+                        icon = Icons.Rounded.TrackChanges,
+                        value = state.goalsMetCount.toString(),
+                        label = "Goals done",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
                     )
-                    ProfileMenuRow(
-                        icon = Icons.Rounded.HourglassBottom,
-                        iconTint = MindfulTheme.colors.accentGoldText,
-                        title = "App Limits",
-                        subtitle = "Manage app categories and daily limits",
-                        testTag = "profile_app_limits_row",
-                        onClick = onOpenAppLimits
-                    )
-                    HorizontalDivider(
-                        color = MindfulTheme.colors.cardBorder,
-                        modifier = Modifier.padding(horizontal = 18.dp)
-                    )
-                    ProfileMenuRow(
-                        icon = Icons.Rounded.Settings,
-                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        title = "Settings",
-                        subtitle = "Appearance, goals, notifications & privacy",
-                        testTag = "profile_settings_row",
-                        onClick = onOpenSettings
+                    ProfileStatTile(
+                        icon = Icons.Rounded.AutoAwesome,
+                        value = state.unlockedAchievements.size.toString(),
+                        label = "Badges",
+                        tint = MindfulTheme.colors.productiveSage,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MindfulTheme.colors.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        ProfileActionRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = "My Badges",
+                            tag = "profile_my_badges_row",
+                            onClick = onOpenAchievements
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MindfulTheme.colors.cardBorder
+                        )
+                        ProfileActionRow(
+                            icon = Icons.Rounded.EmojiEvents,
+                            title = "Achievements",
+                            tag = "profile_achievements_row",
+                            onClick = onOpenMyProgress
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MindfulTheme.colors.cardBorder
+                        )
+                        ProfileActionRow(
+                            icon = Icons.Rounded.Person,
+                            title = "About Me",
+                            tag = "profile_about_me_row",
+                            onClick = { showAboutDialog = true }
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            icon = {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        MindfulCrestMark(
+                            modifier = Modifier.size(34.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            title = { Text("About Mindful") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "A calmer relationship with your screen, one small step at a time.",
+                        textAlign = TextAlign.Center,
+                        color = MindfulTheme.colors.mutedText
+                    )
+                    Text(
+                        "Your usage data stays on this device.",
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAboutDialog = false
+                    onOpenSettings()
+                }) { Text("Settings") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showAboutDialog = false
+                        onOpenAppLimits()
+                    }) { Text("App limits") }
+                    TextButton(onClick = {
+                        showAboutDialog = false
+                        showFreezeConfirmation = true
+                    }) { Text("Streak freeze") }
+                }
+            }
+        )
+    }
+
+    if (showFreezeConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showFreezeConfirmation = false },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Redeem a streak freeze?") },
+            text = {
+                Text(
+                    "This spends XP to add a freeze to your balance. You currently have ${state.streakFreezeCount}."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showFreezeConfirmation = false
+                    onRedeemStreakFreeze()
+                }) { Text("Redeem") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFreezeConfirmation = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
 @Composable
-private fun ProfileMetricTile(
-    icon: ImageVector,
-    iconTint: Color,
+private fun ProfileStatTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     value: String,
     label: String,
+    tint: Color,
     modifier: Modifier = Modifier
 ) {
-    MindfulCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(vertical = 16.dp, horizontal = 10.dp)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MindfulTheme.colors.cardBorder),
+        modifier = modifier
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(vertical = 11.dp, horizontal = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                shape = com.example.ui.theme.SoftCloverShape(),
-                color = iconTint.copy(alpha = 0.18f),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
+                value,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = label,
+                label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MindfulTheme.colors.mutedText,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
         }
     }
 }
 
 @Composable
-private fun ProfileMenuRow(
-    icon: ImageVector,
-    iconTint: Color,
+private fun ProfileActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
-    subtitle: String,
-    testTag: String,
+    tag: String,
     onClick: () -> Unit
 ) {
     Surface(
@@ -392,37 +353,30 @@ private fun ProfileMenuRow(
         color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(testTag)
+            .testTag(tag)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = icon,
+                icon,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(24.dp)
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MindfulTheme.colors.mutedText
-                )
-            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = MindfulTheme.colors.subtleText
+                tint = MindfulTheme.colors.mutedText,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

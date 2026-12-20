@@ -36,12 +36,16 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -150,13 +154,14 @@ private fun isDestinationSelected(dest: TopLevelDestination, currentDestination:
         StatisticsRoute -> currentDestination?.hasRoute<StatisticsRoute>() == true ||
             currentDestination?.hasRoute<DetailedStatisticsRoute>() == true ||
             currentDestination?.hasRoute<AppUsageRoute>() == true
-        ChallengesRoute -> currentDestination?.hasRoute<ChallengesRoute>() == true ||
-            currentDestination?.hasRoute<FocusRoute>() == true
+        ChallengesRoute -> currentDestination?.hasRoute<ChallengesRoute>() == true
+        FocusRoute -> currentDestination?.hasRoute<FocusRoute>() == true
+        AppLimitsRoute -> currentDestination?.hasRoute<AppLimitsRoute>() == true
         AchievementsRoute -> currentDestination?.hasRoute<AchievementsRoute>() == true
         ProfileRoute -> currentDestination?.hasRoute<ProfileRoute>() == true ||
             currentDestination?.hasRoute<SettingsRoute>() == true ||
-            currentDestination?.hasRoute<AppLimitsRoute>() == true ||
-            currentDestination?.hasRoute<MyProgressRoute>() == true
+            currentDestination?.hasRoute<MyProgressRoute>() == true ||
+            currentDestination?.hasRoute<AchievementsRoute>() == true
         else -> false
     }
 }
@@ -216,23 +221,23 @@ private fun MindfulAppRoot(
         }
 
         val navHomeLabel = stringResource(R.string.nav_home)
-        val navStatsLabel = stringResource(R.string.nav_stats)
         val navChallengesLabel = stringResource(R.string.nav_challenges)
-        val navAchievementsLabel = stringResource(R.string.nav_achievements)
+        val navFocusLabel = stringResource(R.string.nav_focus)
+        val navLimitsLabel = stringResource(R.string.nav_limits)
         val navProfileLabel = stringResource(R.string.nav_profile)
 
         val topDestinations = remember(
             navHomeLabel,
-            navStatsLabel,
             navChallengesLabel,
-            navAchievementsLabel,
+            navFocusLabel,
+            navLimitsLabel,
             navProfileLabel
         ) {
             listOf(
                 TopLevelDestination(HomeRoute, navHomeLabel, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
-                TopLevelDestination(StatisticsRoute, navStatsLabel, Icons.Rounded.BarChart, Icons.Outlined.BarChart, "nav_stats"),
+                TopLevelDestination(FocusRoute, navFocusLabel, Icons.Rounded.Timer, Icons.Outlined.Timer, "nav_focus"),
                 TopLevelDestination(ChallengesRoute, navChallengesLabel, Icons.Rounded.Flag, Icons.Outlined.Flag, "nav_challenges"),
-                TopLevelDestination(AchievementsRoute, navAchievementsLabel, Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents, "nav_achievements"),
+                TopLevelDestination(AppLimitsRoute, navLimitsLabel, Icons.Rounded.HourglassBottom, Icons.Outlined.HourglassBottom, "nav_limits"),
                 TopLevelDestination(ProfileRoute, navProfileLabel, Icons.Rounded.Person, Icons.Outlined.Person, "nav_profile")
             )
         }
