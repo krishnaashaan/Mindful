@@ -102,7 +102,12 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit()
                 .putInt("$STYLE_PREFIX$widgetId", style)
-                .apply()
+                .commit()
+        }
+
+        fun getStyle(context: Context, widgetId: Int): Int {
+            return context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .getInt("$STYLE_PREFIX$widgetId", WidgetStyle.OVERVIEW)
         }
 
         private fun updateWidgets(
@@ -134,10 +139,8 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                 delta < 0 -> "${formatMinutes(-delta)} more than yesterday"
                 else -> "Same as yesterday"
             }
-            val styles = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-
             ids.forEach { id ->
-                val style = styles.getInt("$STYLE_PREFIX$id", WidgetStyle.OVERVIEW)
+                val style = getStyle(context, id)
                 val layout = WidgetStyle.layoutFor(style)
                 val views = RemoteViews(context.packageName, layout).apply {
                     setTextViewText(
@@ -146,8 +149,7 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
                     )
                     setTextViewText(
                         R.id.widget_screen_time_goal,
-                        if (style == WidgetStyle.GOAL) "$progress% of ${formatMinutes(goalMinutes)}"
-                        else "of ${formatMinutes(goalMinutes)}"
+                        "of ${formatMinutes(goalMinutes)}"
                     )
                     setTextViewText(
                         R.id.widget_screen_time_status,
@@ -224,11 +226,13 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
 
 object WidgetStyle {
     const val OVERVIEW = 0
-    const val GOAL = 1
     const val COMPACT = 2
     const val MINIMAL = 3
     const val NATURE = 4
     const val ANALOG = 5
+    private const val LEGACY_GOAL = 1
+
+    val options = listOf(OVERVIEW, COMPACT, MINIMAL, NATURE, ANALOG)
 
     val appIconIds = listOf(
         R.id.widget_app_icon_1,
@@ -240,7 +244,6 @@ object WidgetStyle {
 
     val labels = listOf(
         "Usage Overview",
-        "Goal Progress",
         "Compact",
         "Minimal",
         "Nature",
@@ -248,11 +251,11 @@ object WidgetStyle {
     )
 
     fun layoutFor(style: Int): Int = when (style) {
-        GOAL -> R.layout.widget_screen_time_goal
         COMPACT -> R.layout.widget_screen_time_compact
         MINIMAL -> R.layout.widget_screen_time_minimal
         NATURE -> R.layout.widget_screen_time_nature
         ANALOG -> R.layout.widget_screen_time_analog
+        LEGACY_GOAL -> R.layout.widget_screen_time
         else -> R.layout.widget_screen_time
     }
 }

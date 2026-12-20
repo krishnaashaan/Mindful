@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -98,40 +100,85 @@ fun HomeScreen(
     onGrantUsageAccess: () -> Unit,
     onClaimQuest: (String) -> Unit
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
         val artworkVariant = remember { LocalDate.now().dayOfYear % 4 }
-        ScandinavianForestLandscape(
-            modifier = Modifier.fillMaxWidth().height(390.dp).align(Alignment.TopCenter),
-            bottomFadeColor = MaterialTheme.colorScheme.background,
-            alpha = 0.96f,
-            variant = artworkVariant
-        )
+        val heroHeight = (maxHeight * 0.4f).coerceIn(260.dp, 380.dp)
         LazyColumn(
             modifier = Modifier.fillMaxSize().widthIn(max = 640.dp),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(34.dp)) {
-                            Box(contentAlignment = Alignment.Center) { MindfulCrestMark(Modifier.size(22.dp), color = MaterialTheme.colorScheme.primary) }
+                Box(modifier = Modifier.fillMaxWidth().height(heroHeight)) {
+                    ScandinavianForestLandscape(
+                        modifier = Modifier.fillMaxSize(),
+                        bottomFadeColor = MaterialTheme.colorScheme.background,
+                        alpha = 1f,
+                        variant = artworkVariant
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(top = 18.dp, bottom = 18.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        MindfulCrestMark(
+                                            Modifier.size(26.dp),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    "M I N D F U L",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                            Surface(
+                                onClick = onOpenSettings,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+                                border = BorderStroke(1.dp, MindfulTheme.colors.cardBorder.copy(alpha = 0.8f)),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.Notifications,
+                                        "Open reminders and settings",
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                            }
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Text("MINDFUL", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                state.greeting,
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                "A more mindful tomorrow starts today.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f)
+                            )
+                        }
                     }
-                    Surface(onClick = onOpenSettings, shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .9f), border = BorderStroke(1.dp, MindfulTheme.colors.cardBorder), modifier = Modifier.size(44.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Notifications, "Open reminders and settings", tint = MaterialTheme.colorScheme.onSurface) }
-                    }
-                }
-            }
-            item {
-                Column {
-                    Text(state.greeting, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-                    Text("Let's wind down mindfully.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground.copy(alpha = .82f))
                 }
             }
             if (!state.hasUsagePermission) item {
@@ -162,26 +209,38 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if ((delta ?: 0) <= 0) MindfulTheme.colors.productiveSage else MindfulTheme.colors.distractingWarm
                             )
-                            Text("Tap for detailed activity", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HomeInsightChip(
+                                    icon = Icons.Rounded.BarChart,
+                                    label = "Peak",
+                                    value = state.peakHour?.let(::formatPeakHour) ?: "No peak",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                HomeInsightChip(
+                                    icon = Icons.Rounded.HourglassBottom,
+                                    label = "Time left",
+                                    value = formatDurationMinutes((state.dailyGoalMinutes - state.todayMinutes).coerceAtLeast(0)),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
             }
             item {
                 val quest = state.dailyQuests.firstOrNull()
-                MindfulCard(onClick = onOpenChallenges, cornerRadius = 22.dp, containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .96f), modifier = Modifier.testTag("home_daily_goal_card")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(14.dp), color = MindfulTheme.colors.distractingWarm.copy(alpha = .16f), modifier = Modifier.size(42.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.TrackChanges, null, tint = MindfulTheme.colors.distractingWarm) } }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(quest?.title ?: "Daily goal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(quest?.description ?: "Set a healthy screen time target", style = MaterialTheme.typography.bodySmall, color = MindfulTheme.colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(9.dp))
-                            AnimatedLinearProgress(progress = if (quest != null && quest.targetValue > 0) (quest.currentValue.toFloat() / quest.targetValue).coerceIn(0f, 1f) else state.goalProgress, height = 7.dp, fillColor = MaterialTheme.colorScheme.primary)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text("${((if (quest != null && quest.targetValue > 0) quest.currentValue.toFloat() / quest.targetValue else state.goalProgress) * 100).toInt().coerceIn(0, 100)}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomeDailyGoalCard(
+                        quest = quest,
+                        state = state,
+                        onClick = onOpenChallenges,
+                        modifier = Modifier.weight(1.1f)
+                    )
+                    HomeStreakCard(
+                        streak = state.currentStreak,
+                        onClick = onOpenChallenges,
+                        modifier = Modifier.weight(0.9f)
+                    )
                 }
             }
             item {
@@ -261,6 +320,176 @@ fun HomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun HomeDailyGoalCard(
+    quest: ChallengeEntity?,
+    state: HomeUiState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val progress = if (quest != null && quest.targetValue > 0) {
+        (quest.currentValue.toFloat() / quest.targetValue).coerceIn(0f, 1f)
+    } else {
+        state.goalProgress
+    }
+    val percent = (progress * 100).toInt()
+    MindfulCard(
+        onClick = onClick,
+        cornerRadius = 24.dp,
+        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+        contentPadding = PaddingValues(14.dp),
+        modifier = modifier.testTag("home_daily_goal_card")
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.TrackChanges,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Daily Goal",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    "Stay under ${formatDurationMinutes(state.dailyGoalMinutes)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MindfulTheme.colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "$percent%",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        AnimatedLinearProgress(
+            progress = if (state.hasUsagePermission) progress else 0f,
+            height = 8.dp,
+            fillColor = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun HomeStreakCard(
+    streak: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    MindfulCard(
+        onClick = onClick,
+        cornerRadius = 24.dp,
+        containerColor = MindfulTheme.colors.streakWarm.copy(alpha = 0.16f),
+        borderColor = MindfulTheme.colors.streakWarm.copy(alpha = 0.3f),
+        contentPadding = PaddingValues(14.dp),
+        modifier = modifier.testTag("home_streak_card")
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MindfulTheme.colors.streakWarm.copy(alpha = 0.18f),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = MindfulTheme.colors.streakWarm,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    "$streak",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    "Day streak",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MindfulTheme.colors.mutedText
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeInsightChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MindfulTheme.colors.accentGoldText,
+                modifier = Modifier.size(17.dp)
+            )
+            Column {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MindfulTheme.colors.mutedText,
+                    maxLines = 1
+                )
+                Text(
+                    value,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+private fun formatPeakHour(hour: Int): String {
+    val normalized = hour.coerceIn(0, 23)
+    val displayHour = when (val twelveHour = normalized % 12) {
+        0 -> 12
+        else -> twelveHour
+    }
+    val suffix = if (normalized < 12) "AM" else "PM"
+    return "$displayHour $suffix"
 }
 
 @Composable
