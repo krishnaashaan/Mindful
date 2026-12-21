@@ -6,12 +6,9 @@ import androidx.core.graphics.createBitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -41,7 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -289,16 +288,20 @@ fun ExpressiveWavyProgressBar(
         animationSpec = MindfulMotion.gentleSpring(),
         label = "wavy_progress"
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "wave_phase")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wave_phase_val"
-    )
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(animateWave) {
+        if (animateWave && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            while (true) {
+                phase.animateTo(
+                    targetValue = (2.0 * PI).toFloat(),
+                    animationSpec = tween(durationMillis = 2800, easing = LinearEasing)
+                )
+                phase.snapTo(0f)
+            }
+        } else {
+            phase.snapTo(0f)
+        }
+    }
 
     Canvas(
         modifier = modifier
@@ -325,7 +328,7 @@ fun ExpressiveWavyProgressBar(
         if (activeEndX > strokePx) {
             val amplitude = size.height * 0.24f
             val wavelength = 34f
-            val effectivePhase = if (animateWave) phase else 0f
+            val effectivePhase = if (animateWave) phase.value else 0f
             val path = Path()
             val step = 3f
             var x = strokePx / 2f
@@ -365,16 +368,20 @@ fun AnimatedCircularProgressRing(
         animationSpec = MindfulMotion.gentleSpring(),
         label = "circular_ring"
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "ring_wave")
-    val wavePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ring_wave_phase"
-    )
+    val wavePhase = remember { Animatable(0f) }
+    LaunchedEffect(wavyWhenActive) {
+        if (wavyWhenActive && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            while (true) {
+                wavePhase.animateTo(
+                    targetValue = (2.0 * PI).toFloat(),
+                    animationSpec = tween(durationMillis = 3600, easing = LinearEasing)
+                )
+                wavePhase.snapTo(0f)
+            }
+        } else {
+            wavePhase.snapTo(0f)
+        }
+    }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -409,7 +416,7 @@ fun AnimatedCircularProgressRing(
                     for (i in 0..steps) {
                         val t = i.toDouble() / steps.toDouble()
                         val angle = -PI / 2.0 + t * maxAngle
-                        val r = baseR + waveAmp * sin(waveCount * angle - wavePhase).toFloat()
+                        val r = baseR + waveAmp * sin(waveCount * angle - wavePhase.value).toFloat()
                         val x = cx + r * cos(angle).toFloat()
                         val y = cy + r * sin(angle).toFloat()
                         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)

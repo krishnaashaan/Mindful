@@ -1,5 +1,9 @@
 package com.example.ui.theme
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -236,16 +240,48 @@ fun MindfulTheme(
     accentPalette: AccentPalette = AccentPalette.TWILIGHT_LAVENDER,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when (accentPalette) {
+    val targetColorScheme = when (accentPalette) {
         AccentPalette.TWILIGHT_LAVENDER -> if (darkTheme) LavenderDarkColorScheme else LavenderLightColorScheme
         AccentPalette.NORDIC_SAGE -> if (darkTheme) SageDarkColorScheme else SageLightColorScheme
         AccentPalette.DUSK -> if (darkTheme) DuskDarkColorScheme else DuskLightColorScheme
     }
-    val extendedColors = when (accentPalette) {
+    val targetExtendedColors = when (accentPalette) {
         AccentPalette.TWILIGHT_LAVENDER -> if (darkTheme) LavenderDarkExtended else LavenderLightExtended
         AccentPalette.NORDIC_SAGE -> if (darkTheme) SageDarkExtended else SageLightExtended
         AccentPalette.DUSK -> if (darkTheme) DuskDarkExtended else DuskLightExtended
     }
+    val transitionMillis = if (ValueAnimator.areAnimatorsEnabled()) 420 else 0
+    val colorAnimationSpec = tween<Color>(transitionMillis, easing = FastOutSlowInEasing)
+    val colorScheme = targetColorScheme.copy(
+        primary = animateColorAsState(targetColorScheme.primary, colorAnimationSpec, label = "theme_primary").value,
+        onPrimary = animateColorAsState(targetColorScheme.onPrimary, colorAnimationSpec, label = "theme_on_primary").value,
+        primaryContainer = animateColorAsState(targetColorScheme.primaryContainer, colorAnimationSpec, label = "theme_primary_container").value,
+        onPrimaryContainer = animateColorAsState(targetColorScheme.onPrimaryContainer, colorAnimationSpec, label = "theme_on_primary_container").value,
+        secondary = animateColorAsState(targetColorScheme.secondary, colorAnimationSpec, label = "theme_secondary").value,
+        onSecondary = animateColorAsState(targetColorScheme.onSecondary, colorAnimationSpec, label = "theme_on_secondary").value,
+        secondaryContainer = animateColorAsState(targetColorScheme.secondaryContainer, colorAnimationSpec, label = "theme_secondary_container").value,
+        onSecondaryContainer = animateColorAsState(targetColorScheme.onSecondaryContainer, colorAnimationSpec, label = "theme_on_secondary_container").value,
+        background = animateColorAsState(targetColorScheme.background, colorAnimationSpec, label = "theme_background").value,
+        onBackground = animateColorAsState(targetColorScheme.onBackground, colorAnimationSpec, label = "theme_on_background").value,
+        surface = animateColorAsState(targetColorScheme.surface, colorAnimationSpec, label = "theme_surface").value,
+        onSurface = animateColorAsState(targetColorScheme.onSurface, colorAnimationSpec, label = "theme_on_surface").value,
+        surfaceVariant = animateColorAsState(targetColorScheme.surfaceVariant, colorAnimationSpec, label = "theme_surface_variant").value,
+        onSurfaceVariant = animateColorAsState(targetColorScheme.onSurfaceVariant, colorAnimationSpec, label = "theme_on_surface_variant").value,
+        error = animateColorAsState(targetColorScheme.error, colorAnimationSpec, label = "theme_error").value,
+        outline = animateColorAsState(targetColorScheme.outline, colorAnimationSpec, label = "theme_outline").value
+    )
+    val extendedColors = targetExtendedColors.copy(
+        accentGold = animateColorAsState(targetExtendedColors.accentGold, colorAnimationSpec, label = "theme_gold").value,
+        accentGoldText = animateColorAsState(targetExtendedColors.accentGoldText, colorAnimationSpec, label = "theme_gold_text").value,
+        accentGoldContainer = animateColorAsState(targetExtendedColors.accentGoldContainer, colorAnimationSpec, label = "theme_gold_container").value,
+        mutedText = animateColorAsState(targetExtendedColors.mutedText, colorAnimationSpec, label = "theme_muted").value,
+        subtleText = animateColorAsState(targetExtendedColors.subtleText, colorAnimationSpec, label = "theme_subtle").value,
+        cardBorder = animateColorAsState(targetExtendedColors.cardBorder, colorAnimationSpec, label = "theme_border").value,
+        trackBackground = animateColorAsState(targetExtendedColors.trackBackground, colorAnimationSpec, label = "theme_track").value,
+        surfaceElevated = animateColorAsState(targetExtendedColors.surfaceElevated, colorAnimationSpec, label = "theme_elevated").value,
+        chartGradientStart = animateColorAsState(targetExtendedColors.chartGradientStart, colorAnimationSpec, label = "theme_chart_start").value,
+        chartGradientEnd = animateColorAsState(targetExtendedColors.chartGradientEnd, colorAnimationSpec, label = "theme_chart_end").value
+    )
 
     CompositionLocalProvider(LocalMindfulColors provides extendedColors) {
         MaterialTheme(

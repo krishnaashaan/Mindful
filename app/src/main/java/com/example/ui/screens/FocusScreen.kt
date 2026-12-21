@@ -1,10 +1,9 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -56,9 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +65,7 @@ import com.example.R
 import com.example.domain.model.FocusPreset
 import com.example.domain.model.FocusSessionType
 import com.example.ui.components.AnimatedCircularProgressRing
+import com.example.ui.components.OrganicFocusShape
 import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.components.XpPillBadge
 import com.example.ui.theme.MindfulTheme
@@ -90,6 +89,7 @@ fun FocusScreen(
 ) {
     var showTypeMenu by remember { mutableStateOf(false) }
     var showCustomTimeDialog by remember { mutableStateOf(false) }
+    val hapticFeedback = LocalHapticFeedback.current
 
     Box(
         modifier = Modifier
@@ -152,34 +152,16 @@ fun FocusScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Large Atmospheric Wavy Circular Countdown Ring with breathing aura
-            val breathTransition = rememberInfiniteTransition(label = "focus_breath")
-            val auraScale by breathTransition.animateFloat(
-                initialValue = 0.94f,
-                targetValue = 1.07f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(3200, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "focus_aura_scale"
-            )
+            // Organic contour is the session's breathing companion; it rests while paused.
             Box(contentAlignment = Alignment.Center) {
-                if (state.isRunning) {
-                    Box(
-                        modifier = Modifier
-                            .size(276.dp)
-                            .scale(auraScale)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                    )
-                }
+                OrganicFocusShape(
+                    progress = state.progress,
+                    isBreathing = state.isRunning,
+                    isCompleted = state.lastCompletedXp != null,
+                    primary = MaterialTheme.colorScheme.primary,
+                    secondary = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(292.dp)
+                )
                 AnimatedCircularProgressRing(
                     progress = if (state.isRunning || state.progress > 0f) state.progress else 1f,
                     modifier = Modifier.size(260.dp),
@@ -195,13 +177,21 @@ fun FocusScreen(
                         color = MindfulTheme.colors.mutedText
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = state.formattedTime,
-                        style = MaterialTheme.typography.displayLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.testTag("focus_timer_text")
-                    )
+                    AnimatedContent(
+                        targetState = state.formattedTime,
+                        transitionSpec = {
+                            fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "focus_countdown"
+                    ) { formattedTime ->
+                        Text(
+                            text = formattedTime,
+                            style = MaterialTheme.typography.displayLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.testTag("focus_timer_text")
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Box {
@@ -259,7 +249,10 @@ fun FocusScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    onClick = onReset,
+                    onClick = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onReset()
+                    },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MindfulTheme.colors.cardBorder),
@@ -282,7 +275,10 @@ fun FocusScreen(
                     label = "play_morph"
                 )
                 Surface(
-                    onClick = onToggleStartPause,
+                    onClick = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleStartPause()
+                    },
                     shape = RoundedCornerShape(playCorner),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier

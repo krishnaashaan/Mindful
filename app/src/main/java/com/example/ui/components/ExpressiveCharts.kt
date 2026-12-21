@@ -1,14 +1,11 @@
 package com.example.ui.components
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
@@ -98,11 +95,15 @@ fun StaggeredEntrance(
 ) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay((index.coerceAtMost(8) * 42L))
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
-        )
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            delay((index.coerceAtMost(8) * 42L))
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+            )
+        } else {
+            progress.snapTo(1f)
+        }
     }
     Box(
         modifier = modifier.graphicsLayer {
@@ -124,23 +125,24 @@ fun ScallopedLevelBadge(
     size: Dp = 64.dp,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "level_badge_pulse")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "level_badge_scale"
-    )
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            while (true) {
+                pulse.animateTo(1.025f, tween(2600, easing = FastOutSlowInEasing))
+                pulse.animateTo(0.985f, tween(2600, easing = FastOutSlowInEasing))
+            }
+        } else {
+            pulse.snapTo(1f)
+        }
+    }
     val startColor = MindfulTheme.colors.chartGradientStart
     val endColor = MindfulTheme.colors.chartGradientEnd
 
     Box(
         modifier = modifier
             .size(size)
-            .scale(pulse)
+            .scale(pulse.value)
             .clip(ScallopedCookieShape(lobes = 8, amplitudeFraction = 0.085f))
             .background(
                 Brush.linearGradient(

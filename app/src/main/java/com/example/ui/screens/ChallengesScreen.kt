@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +45,7 @@ import com.example.data.local.ChallengeEntity
 import com.example.domain.model.ChallengeType
 import com.example.ui.components.AnimatedLinearProgress
 import com.example.ui.components.MindfulCard
+import com.example.ui.components.MindfulSegmentedPill
 import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.components.formatDurationMinutes
 import com.example.ui.theme.MindfulTheme
@@ -54,6 +62,7 @@ fun ChallengesScreen(
         .mapNotNull { metric -> state.dailyChallenges.firstOrNull { it.metricKey == metric } }
     val weeklyGoal = state.weeklyChallenges.firstOrNull { it.metricKey == "weekly_screen_time" }
         ?: state.weeklyChallenges.firstOrNull { it.metricKey == "weekly_goals" }
+    val selectedGoals = if (state.selectedTab == ChallengeType.DAILY) visibleGoals else state.weeklyChallenges
 
     Box(
         modifier = Modifier
@@ -75,6 +84,15 @@ fun ChallengesScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.testTag("goals_title")
+                )
+            }
+
+            item {
+                MindfulSegmentedPill(
+                    options = ChallengeType.entries.map { it.label },
+                    selectedIndex = ChallengeType.entries.indexOf(state.selectedTab).coerceAtLeast(0),
+                    onOptionSelected = { index -> onSelectTab(ChallengeType.entries[index]) },
+                    testTagPrefix = "goals_period"
                 )
             }
 
@@ -114,30 +132,47 @@ fun ChallengesScreen(
             }
 
             item {
-                MindfulCard(
-                    modifier = Modifier.fillMaxWidth().testTag("goals_daily_list"),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        visibleGoals.forEachIndexed { index, goal ->
-                            GoalListRow(
-                                goal = goal,
-                                onClick = {
-                                    if (goal.metricKey == "focus_count") onOpenFocusTimer()
+                AnimatedContent(
+                    targetState = state.selectedTab,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
+                    label = "goals_period_content"
+                ) { tab ->
+                    if (tab == ChallengeType.DAILY) {
+                        MindfulCard(
+                            modifier = Modifier.fillMaxWidth().testTag("goals_daily_list"),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                visibleGoals.forEachIndexed { index, goal ->
+                                    GoalListRow(
+                                        goal = goal,
+                                        onClick = {
+                                            if (goal.metricKey == "focus_count") onOpenFocusTimer()
+                                        }
+                                    )
+                                    if (index < visibleGoals.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 42.dp),
+                                            color = MindfulTheme.colors.cardBorder.copy(alpha = 0.72f)
+                                        )
+                                    }
                                 }
-                            )
-                            if (index < visibleGoals.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 42.dp),
-                                    color = MindfulTheme.colors.cardBorder.copy(alpha = 0.72f)
-                                )
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().testTag("goals_weekly_list"),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            selectedGoals.forEach { goal ->
+                                WeeklyGoalCard(goal = goal, onClaim = { onClaimChallenge(goal.id) })
                             }
                         }
                     }
                 }
             }
 
-            if (weeklyGoal != null) {
+            if (state.selectedTab == ChallengeType.DAILY && weeklyGoal != null) {
                 item {
                     WeeklyGoalCard(
                         goal = weeklyGoal,
@@ -154,27 +189,40 @@ private fun GoalListRow(
     goal: ChallengeEntity,
     onClick: () -> Unit
 ) {
+    val completeTint by animateColorAsState(
+        targetValue = if (goal.completed) MindfulTheme.colors.productiveSage else MindfulTheme.colors.mutedText,
+        animationSpec = tween(260),
+        label = "goal_complete_tint_${goal.metricKey}"
+    )
+    val rowColor by animateColorAsState(
+        targetValue = if (goal.completed) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)
+        } else {
+            androidx.compose.ui.graphics.Color.Transparent
+        },
+        animationSpec = tween(320),
+        label = "goal_complete_highlight_${goal.metricKey}"
+    )
     val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(rowColor, RoundedCornerShape(14.dp))
                 .padding(vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = if (goal.completed) {
-                    Icons.Rounded.CheckCircle
-                } else {
-                    Icons.Rounded.RadioButtonUnchecked
-                },
-                contentDescription = if (goal.completed) "Goal complete" else "Goal in progress",
-                tint = if (goal.completed) {
-                    MindfulTheme.colors.productiveSage
-                } else {
-                    MindfulTheme.colors.mutedText
-                },
-                modifier = Modifier.size(22.dp)
-            )
+            AnimatedContent(
+                targetState = goal.completed,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "goal_checkbox_${goal.metricKey}"
+            ) { completed ->
+                Icon(
+                    imageVector = if (completed) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = if (completed) "Goal complete" else "Goal in progress",
+                    tint = completeTint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             Spacer(Modifier.width(10.dp))
             Text(
                 text = goal.title,
@@ -184,7 +232,7 @@ private fun GoalListRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!goal.completed) {
+            AnimatedVisibility(visible = !goal.completed, enter = fadeIn(tween(180)), exit = fadeOut(tween(140))) {
                 Spacer(Modifier.width(8.dp))
                 Surface(
                     shape = CircleShape,

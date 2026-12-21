@@ -1,9 +1,16 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,10 +58,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -106,6 +116,28 @@ fun HomeScreen(
     ) {
         val artworkVariant = remember { LocalDate.now().dayOfYear % 4 }
         val heroHeight = (maxHeight * 0.4f).coerceIn(260.dp, 380.dp)
+        val landscapeEntrance = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                landscapeEntrance.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+            } else {
+                landscapeEntrance.snapTo(1f)
+            }
+        }
+        val displayedMinutes by animateIntAsState(
+            targetValue = state.todayMinutes,
+            animationSpec = tween(500, easing = FastOutSlowInEasing),
+            label = "home_screen_time_number"
+        )
+        val ringColor by animateColorAsState(
+            targetValue = when {
+                state.isOverGoal -> MindfulTheme.colors.distractingWarm
+                state.goalProgress >= 0.85f -> MindfulTheme.colors.streakWarm
+                else -> MaterialTheme.colorScheme.primary
+            },
+            animationSpec = tween(450, easing = FastOutSlowInEasing),
+            label = "home_usage_ring_color"
+        )
         LazyColumn(
             modifier = Modifier.fillMaxSize().widthIn(max = 640.dp),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 104.dp),
@@ -114,7 +146,10 @@ fun HomeScreen(
             item {
                 Box(modifier = Modifier.fillMaxWidth().height(heroHeight)) {
                     ScandinavianForestLandscape(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            alpha = landscapeEntrance.value
+                            translationY = (1f - landscapeEntrance.value) * 14.dp.toPx()
+                        },
                         bottomFadeColor = MaterialTheme.colorScheme.background,
                         alpha = 1f,
                         variant = artworkVariant
@@ -165,18 +200,26 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                state.greeting,
-                                style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onBackground
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(tween(420)) + slideInVertically(
+                                animationSpec = tween(420, easing = FastOutSlowInEasing),
+                                initialOffsetY = { it / 7 }
                             )
-                            Text(
-                                "A more mindful tomorrow starts today.",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f)
-                            )
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    state.greeting,
+                                    style = MaterialTheme.typography.displaySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Text(
+                                    "A more mindful tomorrow starts today.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f)
+                                )
+                            }
                         }
                     }
                 }
@@ -193,10 +236,10 @@ fun HomeScreen(
                         AnimatedCircularProgressRing(
                             progress = if (state.hasUsagePermission) state.goalProgress else 0f,
                             modifier = Modifier.size(132.dp), strokeWidth = 10.dp,
-                            progressColor = if (state.isOverGoal) MindfulTheme.colors.distractingWarm else MaterialTheme.colorScheme.primary
+                            progressColor = ringColor
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(if (state.hasUsagePermission) formatDurationMinutes(state.todayMinutes) else "--", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Text(if (state.hasUsagePermission) formatDurationMinutes(displayedMinutes) else "--", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                 Text("of ${formatDurationMinutes(state.dailyGoalMinutes)}", style = MaterialTheme.typography.labelSmall, color = MindfulTheme.colors.mutedText)
                             }
                         }

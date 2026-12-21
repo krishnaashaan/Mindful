@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -52,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -213,6 +217,16 @@ private fun AchievementListRowCard(
     val fraction = if (achievement.progressTarget > 0) {
         (achievement.progressCurrent.toFloat() / achievement.progressTarget.toFloat()).coerceIn(0f, 1f)
     } else 0f
+    val badgeScale by animateFloatAsState(
+        targetValue = if (achievement.unlocked) 1.04f else 1f,
+        animationSpec = tween(650),
+        label = "badge_unlock_scale_${achievement.id}"
+    )
+    val badgeBorder by animateColorAsState(
+        targetValue = if (achievement.unlocked) accent else MindfulTheme.colors.cardBorder,
+        animationSpec = tween(500),
+        label = "badge_unlock_border_${achievement.id}"
+    )
 
     MindfulCard(
         onClick = onClick,
@@ -227,14 +241,27 @@ private fun AchievementListRowCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HexagonEmblemBadge(
-                icon = if (achievement.iconKey == "mountain") null else icon,
-                useMountainCrest = achievement.iconKey == "mountain",
-                size = 52.dp,
-                accentColor = accent,
-                borderColor = if (achievement.unlocked) accent else MindfulTheme.colors.cardBorder,
-                locked = !achievement.unlocked
-            )
+            Box(
+                modifier = Modifier.size(60.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (achievement.unlocked) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .background(accent.copy(alpha = 0.13f), CircleShape)
+                    )
+                }
+                HexagonEmblemBadge(
+                    icon = if (achievement.iconKey == "mountain") null else icon,
+                    useMountainCrest = achievement.iconKey == "mountain",
+                    size = 52.dp,
+                    accentColor = accent,
+                    borderColor = badgeBorder,
+                    locked = !achievement.unlocked,
+                    modifier = Modifier.scale(badgeScale)
+                )
+            }
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(

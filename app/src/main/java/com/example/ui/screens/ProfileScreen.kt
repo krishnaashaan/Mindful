@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,11 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -164,25 +168,138 @@ fun ProfileScreen(
                 ) {
                     ProfileStatTile(
                         icon = Icons.Rounded.LocalFireDepartment,
-                        value = state.currentStreak.toString(),
+                        value = state.currentStreak,
                         label = "Day streak",
                         tint = MindfulTheme.colors.streakWarm,
                         modifier = Modifier.weight(1f)
                     )
                     ProfileStatTile(
                         icon = Icons.Rounded.TrackChanges,
-                        value = state.goalsMetCount.toString(),
+                        value = state.goalsMetCount,
                         label = "Goals done",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     ProfileStatTile(
                         icon = Icons.Rounded.AutoAwesome,
-                        value = state.unlockedAchievements.size.toString(),
+                        value = state.unlockedAchievements.size,
                         label = "Badges",
                         tint = MindfulTheme.colors.productiveSage,
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+
+            item {
+                Surface(
+                    onClick = { showFreezeConfirmation = true },
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("profile_streak_freeze_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.AcUnit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Streak freezes",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                "${state.streakFreezeCount} available · ${numberFormat.format(state.spendableXp)} XP to spend",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                            )
+                        }
+                        Text(
+                            if (state.isYesterdayFrozen) "Protected" else "Manage",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    onClick = onOpenAchievements,
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MindfulTheme.colors.cardBorder),
+                    modifier = Modifier.fillMaxWidth().testTag("profile_badge_preview")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Recent badges",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "See all",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (state.unlockedAchievements.isEmpty()) {
+                            Text(
+                                "Your first badge is waiting for you.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MindfulTheme.colors.mutedText
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                state.unlockedAchievements.take(3).forEach { achievement ->
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(Modifier.width(5.dp))
+                                            Text(
+                                                achievement.title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -267,16 +384,10 @@ fun ProfileScreen(
                 }) { Text("Settings") }
             },
             dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        showAboutDialog = false
-                        onOpenAppLimits()
-                    }) { Text("App limits") }
-                    TextButton(onClick = {
-                        showAboutDialog = false
-                        showFreezeConfirmation = true
-                    }) { Text("Streak freeze") }
-                }
+                TextButton(onClick = {
+                    showAboutDialog = false
+                    onOpenAppLimits()
+                }) { Text("App limits") }
             }
         )
     }
@@ -307,11 +418,15 @@ fun ProfileScreen(
 @Composable
 private fun ProfileStatTile(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    value: String,
+    value: Int,
     label: String,
     tint: Color,
     modifier: Modifier = Modifier
 ) {
+    val animatedValue by animateIntAsState(
+        targetValue = value,
+        label = "profile_stat_$label"
+    )
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -325,7 +440,7 @@ private fun ProfileStatTile(
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(4.dp))
             Text(
-                value,
+                animatedValue.toString(),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
