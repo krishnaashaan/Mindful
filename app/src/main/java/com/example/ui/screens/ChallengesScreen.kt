@@ -50,6 +50,7 @@ import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.components.formatDurationMinutes
 import com.example.ui.theme.MindfulTheme
 import com.example.ui.viewmodel.ChallengesUiState
+import androidx.compose.runtime.getValue
 
 @Composable
 fun ChallengesScreen(

@@ -1,5 +1,5 @@
 package com.example.ui.components
-
+import androidx.compose.ui.unit.dp
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
