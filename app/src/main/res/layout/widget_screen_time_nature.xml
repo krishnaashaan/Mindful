@@ -11,7 +11,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="MINDFUL"
+        android:text="@string/widget_brand"
         android:textColor="#B8D9C0"
         android:textSize="11sp"
         android:textStyle="bold"
@@ -22,7 +22,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="--"
+        android:text="@string/widget_value_placeholder"
         android:textColor="#F1F6E8"
         android:textSize="30sp"
         android:textStyle="bold" />
@@ -32,7 +32,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="Time left today"
+        android:text="@string/widget_status_time_left"
         android:textColor="#C7D9C7"
         android:textSize="12sp" />
 
@@ -53,7 +53,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:text="of 4h daily goal"
+        android:text="@string/widget_goal_preview"
         android:textColor="#C7D9C7"
         android:textSize="11sp" />
 </LinearLayout>

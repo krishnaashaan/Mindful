@@ -12,7 +12,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="MINDFUL  /  DAILY USAGE"
+        android:text="@string/widget_heading_overview"
         android:textColor="#C8BBD8"
         android:textSize="11sp"
         android:textStyle="bold" />
@@ -28,7 +28,7 @@
             android:id="@+id/widget_screen_time_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="--"
+            android:text="@string/widget_value_placeholder"
             android:textColor="#FFF7F5"
             android:textSize="30sp"
             android:textStyle="bold" />
@@ -38,7 +38,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="of 4h"
+            android:text="@string/widget_goal_preview"
             android:textColor="#D0C6D9"
             android:textSize="12sp" />
     </LinearLayout>
@@ -60,7 +60,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:text="Your screen time today"
+        android:text="@string/widget_status_today"
         android:textColor="#F4B6A6"
         android:textSize="12sp" />
 
@@ -68,9 +68,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="MOST USED"
+        android:text="@string/widget_top_apps"
         android:textColor="#C8BBD8"
-        android:textSize="10sp"
+        android:textSize="11sp"
         android:textStyle="bold" />
 
     <LinearLayout
@@ -129,6 +129,6 @@
         android:id="@+id/widget_screen_time_status"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:text="Open Mindful to connect usage access"
+        android:text="@string/widget_usage_access_prompt"
         android:visibility="gone" />
 </LinearLayout>

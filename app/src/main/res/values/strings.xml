@@ -15,9 +15,7 @@
     <string name="permission_not_now">Not Now</string>
 
     <string name="nav_home">Home</string>
-    <string name="nav_stats">Stats</string>
     <string name="nav_challenges">Goals</string>
-    <string name="nav_achievements">Badges</string>
     <string name="nav_profile">You</string>
     <string name="nav_focus">Focus</string>
     <string name="nav_limits">Limits</string>
@@ -25,24 +23,34 @@
     <string name="home_screen_time_title">Today\'s Screen Time</string>
     <string name="home_daily_goals_title">Daily Goals</string>
     <string name="home_most_used_title">Most Used Apps</string>
-    <string name="home_start_focus">Start Focus Session</string>
     <string name="home_usage_banner_title">Enable Usage Access</string>
     <string name="home_usage_banner_desc">Grant permission in Settings to track live screen time automatically.</string>
 
     <string name="stats_title">Statistics</string>
     <string name="app_usage_title">App Usage</string>
-    <string name="challenges_title">Challenges</string>
     <string name="focus_title">Focus</string>
     <string name="achievements_title">Achievements</string>
-    <string name="profile_title">Profile</string>
     <string name="settings_title">Settings</string>
     <string name="app_limits_title">App Limits</string>
     <string name="my_progress_title">My Progress</string>
     <string name="screen_time_widget_description">Screen time and progress toward your daily goal.</string>
+    <string name="widget_heading_overview">MINDFUL  /  DAILY USAGE</string>
+    <string name="widget_brand">MINDFUL</string>
+    <string name="widget_value_placeholder">--</string>
+    <string name="widget_goal_preview">of your daily goal</string>
+    <string name="widget_status_today">Your screen time today</string>
+    <string name="widget_top_apps">MOST USED</string>
+    <string name="widget_usage_access_prompt">Open Mindful to connect usage access</string>
+    <string name="widget_label_screen_time">SCREEN TIME</string>
+    <string name="widget_status_under_goal">Under your daily goal</string>
+    <string name="widget_status_screen_time">Your screen time</string>
+    <string name="widget_status_time_left">Time left today</string>
+    <string name="blocked_home_button">Return to Home</string>
+    <string name="blocked_open_button">Open Mindful</string>
 
     <string name="accessibility_service_label">Mindful App Blocker</string>
     <string name="accessibility_service_description">Detects when a blocked app opens so Mindful can enforce your daily app limits and Focus sessions. Mindful never reads screen text, keystrokes, or personal content.</string>
     <string name="accessibility_disclosure_title">Enable App Blocker Access</string>
     <string name="accessibility_disclosure_body">To hard-block apps after you reach a daily limit or while a Focus session is active, Mindful uses the Android Accessibility Service solely to detect which app package opens in the foreground.</string>
-    <string name="accessibility_disclosure_privacy">Mindful cannot read your screen content, messages, or keystrokes, and all data stays 100% offline on your device.</string>
+    <string name="accessibility_disclosure_privacy" formatted="false">Mindful cannot read your screen content, messages, or keystrokes, and all data stays 100% offline on your device.</string>
 </resources>

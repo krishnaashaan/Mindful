@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.R
 import com.example.domain.model.AccentPalette
 import com.example.domain.model.ThemePreference
 
@@ -302,7 +303,7 @@ class AppLimitPopupOverlay(private val context: Context) {
 
         // Primary CTA: Return to Home
         val homeBtn = TextView(context).apply {
-            text = "Return to Home"
+            text = context.getString(R.string.blocked_home_button)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(onAccentColor)
@@ -325,7 +326,7 @@ class AppLimitPopupOverlay(private val context: Context) {
 
         // Secondary CTA: Open Mindful
         val mindfulBtn = TextView(context).apply {
-            text = "Open Mindful"
+            text = context.getString(R.string.blocked_open_button)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(accentColor)

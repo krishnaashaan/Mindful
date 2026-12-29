@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.util.Log
 import android.widget.RemoteViews
+import androidx.core.content.edit
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.MindfulDao
@@ -100,9 +101,9 @@ class ScreenTimeWidgetProvider : AppWidgetProvider() {
 
         fun saveStyle(context: Context, widgetId: Int, style: Int) {
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                .edit()
-                .putInt("$STYLE_PREFIX$widgetId", style)
-                .commit()
+                .edit {
+                    putInt("$STYLE_PREFIX$widgetId", style)
+                }
         }
 
         fun getStyle(context: Context, widgetId: Int): Int {

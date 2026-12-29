@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -58,8 +59,9 @@ class UsageSyncWorker(
                 // 1. Fire daily check-in reminder at most once per calendar day once reminderHour is reached
                 if (currentHour >= settings.reminderHour && settings.lastCheckInDateIso != todayIso) {
                     val todayMins = (repo.todaySnapshot.value.totalTimeMillis / 60_000L).toInt()
-                    postMindfulCheckInNotification(todayMins, settings.dailyGoalMinutes)
-                    prefs.markCheckInNotified(todayIso)
+                    if (postMindfulCheckInNotification(todayMins, settings.dailyGoalMinutes)) {
+                        prefs.markCheckInNotified(todayIso)
+                    }
                 }
 
                 // 2. Sunday Weekly Wellbeing Recap notification (Sunday evening)
@@ -69,8 +71,9 @@ class UsageSyncWorker(
                 ) {
                     val recap = repo.weeklyWellbeingRecap.value
                     if (recap != null && recap.totalMinutesThisWeek > 0) {
-                        postSundayRecapNotification(recap.headline)
-                        prefs.markSundayRecapNotified(todayIso)
+                        if (postSundayRecapNotification(recap.headline)) {
+                            prefs.markSundayRecapNotified(todayIso)
+                        }
                     }
                 }
 
@@ -89,12 +92,14 @@ class UsageSyncWorker(
                     val newlyExceeded = exceededApps.filter { it.packageName !in alreadyNotified }
                     if (newlyExceeded.isNotEmpty()) {
                         val hardBlockingActive = repo.checkAccessibilityEnabled() && settings.hardBlockingEnabled
-                        postAppLimitNotification(
+                        val notificationPosted = postAppLimitNotification(
                             appNames = newlyExceeded.map { it.appName },
                             hardBlockingActive = hardBlockingActive
                         )
-                        newlyExceeded.forEach { alreadyNotified.add(it.packageName) }
-                        prefs.markLimitPackagesNotified(todayIso, alreadyNotified)
+                        if (notificationPosted) {
+                            newlyExceeded.forEach { alreadyNotified.add(it.packageName) }
+                            prefs.markLimitPackagesNotified(todayIso, alreadyNotified)
+                        }
                     }
                 }
             }
@@ -105,22 +110,35 @@ class UsageSyncWorker(
     }
 
     private fun canPostNotifications(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return ContextCompat.checkSelfPermission(
-            appContext,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
+        return try {
+            val manager = NotificationManagerCompat.from(appContext)
+            manager.areNotificationsEnabled() &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(
+                        appContext,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED)
+        } catch (exception: SecurityException) {
+            Log.w(TAG, "Cannot check notification access; continuing usage sync without notifications.", exception)
+            false
+        }
     }
 
-    private fun ensureChannel(manager: NotificationManager) {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Mindful Daily Check-In",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Gentle daily screen-time balance, Sunday recaps, and app-limit reminders"
+    private fun ensureChannel(manager: NotificationManager): Boolean {
+        return try {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Mindful Daily Check-In",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Gentle daily screen-time balance, Sunday recaps, and app-limit reminders"
+            }
+            manager.createNotificationChannel(channel)
+            true
+        } catch (exception: SecurityException) {
+            Log.w(TAG, "Cannot create notification channel; skipping notification.", exception)
+            false
         }
-        manager.createNotificationChannel(channel)
     }
 
     private fun buildMainPendingIntent(requestCode: Int): PendingIntent {
@@ -135,10 +153,10 @@ class UsageSyncWorker(
         )
     }
 
-    private fun postMindfulCheckInNotification(todayMinutes: Int, goalMinutes: Int) {
+    private fun postMindfulCheckInNotification(todayMinutes: Int, goalMinutes: Int): Boolean {
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
-        ensureChannel(manager)
+            ?: return false
+        if (!ensureChannel(manager)) return false
 
         val message = if (todayMinutes <= goalMinutes) {
             "You are on track today with ${todayMinutes / 60}h ${todayMinutes % 60}m of screen time."
@@ -155,15 +173,13 @@ class UsageSyncWorker(
             .setAutoCancel(true)
             .build()
 
-        runCatching {
-            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notification)
-        }
+        return notifySafely(NOTIFICATION_ID, notification)
     }
 
-    private fun postSundayRecapNotification(headline: String) {
+    private fun postSundayRecapNotification(headline: String): Boolean {
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
-        ensureChannel(manager)
+            ?: return false
+        if (!ensureChannel(manager)) return false
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_mindful)
@@ -174,15 +190,13 @@ class UsageSyncWorker(
             .setAutoCancel(true)
             .build()
 
-        runCatching {
-            NotificationManagerCompat.from(appContext).notify(SUNDAY_RECAP_NOTIFICATION_ID, notification)
-        }
+        return notifySafely(SUNDAY_RECAP_NOTIFICATION_ID, notification)
     }
 
-    private fun postAppLimitNotification(appNames: List<String>, hardBlockingActive: Boolean) {
+    private fun postAppLimitNotification(appNames: List<String>, hardBlockingActive: Boolean): Boolean {
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
-        ensureChannel(manager)
+            ?: return false
+        if (!ensureChannel(manager)) return false
 
         val message = if (appNames.size == 1) {
             if (hardBlockingActive) {
@@ -208,13 +222,32 @@ class UsageSyncWorker(
             .setAutoCancel(true)
             .build()
 
-        runCatching {
-            NotificationManagerCompat.from(appContext).notify(LIMIT_NOTIFICATION_ID, notification)
+        return notifySafely(LIMIT_NOTIFICATION_ID, notification)
+    }
+
+    private fun notifySafely(notificationId: Int, notification: android.app.Notification): Boolean {
+        return try {
+            val manager = NotificationManagerCompat.from(appContext)
+            if (!manager.areNotificationsEnabled()) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    appContext,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return false
+            }
+            manager.notify(notificationId, notification)
+            true
+        } catch (exception: SecurityException) {
+            Log.w(TAG, "Notification permission changed before posting; skipping notification.", exception)
+            false
         }
     }
 
     companion object {
         const val WORK_NAME = "mindful_periodic_usage_sync"
+        private const val TAG = "UsageSyncWorker"
         private const val CHANNEL_ID = "mindful_daily_reminders"
         private const val NOTIFICATION_ID = 1004
         private const val LIMIT_NOTIFICATION_ID = 1005

@@ -17,9 +17,9 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="SCREEN TIME"
+            android:text="@string/widget_label_screen_time"
             android:textColor="#CBB6DC"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -27,7 +27,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="--"
+            android:text="@string/widget_value_placeholder"
             android:textColor="#FFF7F5"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Your screen time"
+            android:text="@string/widget_status_screen_time"
             android:textColor="#D9CFE1"
             android:textSize="12sp" />
     </LinearLayout>

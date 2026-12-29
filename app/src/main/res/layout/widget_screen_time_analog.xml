@@ -24,9 +24,9 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="SCREEN TIME"
+            android:text="@string/widget_label_screen_time"
             android:textColor="#F3B6A6"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -34,7 +34,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="--"
+            android:text="@string/widget_value_placeholder"
             android:textColor="#FFF7F5"
             android:textSize="26sp"
             android:textStyle="bold" />
@@ -44,7 +44,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="Under your daily goal"
+            android:text="@string/widget_status_under_goal"
             android:textColor="#E8DCE2"
             android:textSize="11sp" />
 
