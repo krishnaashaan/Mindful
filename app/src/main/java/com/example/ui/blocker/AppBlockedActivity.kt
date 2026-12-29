@@ -204,7 +204,8 @@ private fun AppBlockedShieldScreen(
     onOpenMindful: () -> Unit,
     onSnoozeFiveMinutes: () -> Unit
 ) {
-    val isFocusBlock = reason == BlockReason.FOCUS_SESSION_ACTIVE
+    val isFocusBlock = reason != BlockReason.DAILY_LIMIT_REACHED
+    val isCustomGoalBlock = reason == BlockReason.CUSTOM_GOAL_ACTIVE
 
     Box(
         modifier = Modifier
@@ -292,7 +293,11 @@ private fun AppBlockedShieldScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = if (isFocusBlock) "Focus Session Active" else "Hard Limit Locked",
+                text = when {
+                    isCustomGoalBlock -> "Custom Goal Session"
+                    isFocusBlock -> "Focus Session Active"
+                    else -> "Hard Limit Locked"
+                },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
@@ -311,7 +316,8 @@ private fun AppBlockedShieldScreen(
 
             Text(
                 text = if (isFocusBlock) {
-                    "You're in the middle of a Mindful focus session with ${formatDurationMinutes(focusRemainingMinutes)} remaining. Stay with what matters."
+                    val session = if (isCustomGoalBlock) "custom goal session" else "Mindful focus session"
+                    "You're in the middle of your $session with ${formatDurationMinutes(focusRemainingMinutes)} remaining. Stay with what matters."
                 } else {
                     val limitText = limitMinutes?.let { formatDurationMinutes(it) } ?: "your daily limit"
                     "You've used $appName for ${formatDurationMinutes(usedMinutes)} today (limit $limitText). $appName cannot be reopened until midnight."
@@ -342,6 +348,7 @@ private fun AppBlockedShieldScreen(
                         Text(
                             text = when {
                                 !isFocusBlock -> "Daily Hard Limit"
+                                isCustomGoalBlock -> "Custom Goal Protection"
                                 strictMode -> "Strict Mode Enabled"
                                 else -> "Focus Protection"
                             },
@@ -352,6 +359,8 @@ private fun AppBlockedShieldScreen(
                             text = when {
                                 !isFocusBlock ->
                                     "Locked until 12:00 AM so you stay in control of your time."
+                                isCustomGoalBlock ->
+                                    "This app is paused until your custom goal timer finishes."
                                 strictMode ->
                                     "Unlocks automatically when your focus timer finishes."
                                 else ->
@@ -406,7 +415,7 @@ private fun AppBlockedShieldScreen(
             }
 
             // Daily hard limits are strictly locked until midnight; snooze applies only to Focus sessions when Strict Mode is off.
-            if (isFocusBlock && !strictMode) {
+            if (isFocusBlock && !strictMode && !isCustomGoalBlock) {
                 Spacer(modifier = Modifier.height(12.dp))
                 TextButton(
                     onClick = onSnoozeFiveMinutes,

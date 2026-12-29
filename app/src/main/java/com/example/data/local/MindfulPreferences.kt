@@ -15,10 +15,20 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.mindfulDataStore: DataStore<Preferences> by preferencesDataStore(name = "mindful_prefs")
+
+data class CustomDailyGoal(
+    val id: String,
+    val title: String,
+    val durationMinutes: Int,
+    val blockedPackages: List<String>,
+    val completedDateIso: String = ""
+)
 
 data class UserSettings(
     val onboardingCompleted: Boolean = false,
@@ -46,6 +56,9 @@ data class UserSettings(
     val activeFocusEndMillis: Long = 0L,
     val activeFocusTotalSeconds: Int = 0,
     val activeFocusSessionType: String = "",
+    val activeCustomGoalId: String = "",
+    val activeCustomGoalEndMillis: Long = 0L,
+    val activeCustomGoalPackagesCsv: String = "",
     val hardBlockingEnabled: Boolean = false,
     val blockDistractingDuringFocus: Boolean = true,
     val strictBlockMode: Boolean = false,
@@ -82,6 +95,10 @@ class MindfulPreferences @Inject constructor(
         val ACTIVE_FOCUS_END_MILLIS = longPreferencesKey("active_focus_end_millis")
         val ACTIVE_FOCUS_TOTAL_SECONDS = intPreferencesKey("active_focus_total_seconds")
         val ACTIVE_FOCUS_SESSION_TYPE = stringPreferencesKey("active_focus_session_type")
+        val CUSTOM_DAILY_GOALS = stringPreferencesKey("custom_daily_goals")
+        val ACTIVE_CUSTOM_GOAL_ID = stringPreferencesKey("active_custom_goal_id")
+        val ACTIVE_CUSTOM_GOAL_END_MILLIS = longPreferencesKey("active_custom_goal_end_millis")
+        val ACTIVE_CUSTOM_GOAL_PACKAGES = stringPreferencesKey("active_custom_goal_packages")
         val HARD_BLOCKING_ENABLED = booleanPreferencesKey("hard_blocking_enabled")
         val BLOCK_DISTRACTING_DURING_FOCUS = booleanPreferencesKey("block_distracting_during_focus")
         val STRICT_BLOCK_MODE = booleanPreferencesKey("strict_block_mode")
@@ -121,11 +138,18 @@ class MindfulPreferences @Inject constructor(
             activeFocusEndMillis = prefs[Keys.ACTIVE_FOCUS_END_MILLIS] ?: 0L,
             activeFocusTotalSeconds = prefs[Keys.ACTIVE_FOCUS_TOTAL_SECONDS] ?: 0,
             activeFocusSessionType = prefs[Keys.ACTIVE_FOCUS_SESSION_TYPE] ?: "",
+            activeCustomGoalId = prefs[Keys.ACTIVE_CUSTOM_GOAL_ID] ?: "",
+            activeCustomGoalEndMillis = prefs[Keys.ACTIVE_CUSTOM_GOAL_END_MILLIS] ?: 0L,
+            activeCustomGoalPackagesCsv = prefs[Keys.ACTIVE_CUSTOM_GOAL_PACKAGES] ?: "",
             hardBlockingEnabled = prefs[Keys.HARD_BLOCKING_ENABLED] ?: false,
             blockDistractingDuringFocus = prefs[Keys.BLOCK_DISTRACTING_DURING_FOCUS] ?: true,
             strictBlockMode = prefs[Keys.STRICT_BLOCK_MODE] ?: false,
             accessibilityDisclosureAccepted = prefs[Keys.ACCESSIBILITY_DISCLOSURE_ACCEPTED] ?: false
         )
+    }
+
+    val customDailyGoalsFlow: Flow<List<CustomDailyGoal>> = context.mindfulDataStore.data.map { prefs ->
+        decodeCustomGoals(prefs[Keys.CUSTOM_DAILY_GOALS].orEmpty())
     }
 
     suspend fun getSettingsSync(): UserSettings = settingsFlow.first()
@@ -221,6 +245,65 @@ class MindfulPreferences @Inject constructor(
         }
     }
 
+    suspend fun saveCustomDailyGoal(title: String, durationMinutes: Int, blockedPackages: List<String>) {
+            val cleanTitle = title.trim()
+            require(cleanTitle.isNotEmpty()) { "Goal title cannot be empty." }
+            require(durationMinutes in 5..240) { "Goal duration must be between 5 and 240 minutes." }
+            val goal = CustomDailyGoal(
+                id = UUID.randomUUID().toString(),
+                title = cleanTitle,
+                durationMinutes = durationMinutes,
+                blockedPackages = blockedPackages.distinct().filter(String::isNotBlank)
+            )
+            context.mindfulDataStore.edit { prefs ->
+                prefs[Keys.CUSTOM_DAILY_GOALS] = encodeCustomGoals(
+                    decodeCustomGoals(prefs[Keys.CUSTOM_DAILY_GOALS].orEmpty()) + goal
+                )
+            }
+        }
+
+    suspend fun startCustomDailyGoal(goalId: String, endMillis: Long, blockedPackages: List<String>) {
+            context.mindfulDataStore.edit { prefs ->
+                prefs[Keys.ACTIVE_CUSTOM_GOAL_ID] = goalId
+                prefs[Keys.ACTIVE_CUSTOM_GOAL_END_MILLIS] = endMillis
+                prefs[Keys.ACTIVE_CUSTOM_GOAL_PACKAGES] = blockedPackages.distinct().joinToString(",")
+            }
+        }
+
+    suspend fun completeCustomDailyGoal(goalId: String) {
+            context.mindfulDataStore.edit { prefs ->
+                val goals = decodeCustomGoals(prefs[Keys.CUSTOM_DAILY_GOALS].orEmpty())
+                prefs[Keys.CUSTOM_DAILY_GOALS] = encodeCustomGoals(
+                    goals.map { if (it.id == goalId) it.copy(completedDateIso = LocalDate.now().toString()) else it }
+                )
+                if (prefs[Keys.ACTIVE_CUSTOM_GOAL_ID] == goalId) {
+                    prefs[Keys.ACTIVE_CUSTOM_GOAL_ID] = ""
+                    prefs[Keys.ACTIVE_CUSTOM_GOAL_END_MILLIS] = 0L
+                    prefs[Keys.ACTIVE_CUSTOM_GOAL_PACKAGES] = ""
+                }
+            }
+        }
+
+    private fun encodeCustomGoals(goals: List<CustomDailyGoal>): String = goals.joinToString("\n") { goal ->
+            val title = android.util.Base64.encodeToString(
+                goal.title.toByteArray(Charsets.UTF_8),
+                android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+            )
+            listOf(goal.id, goal.durationMinutes, goal.completedDateIso, goal.blockedPackages.joinToString(","), title)
+                .joinToString("|")
+        }
+
+    private fun decodeCustomGoals(value: String): List<CustomDailyGoal> = value.lineSequence().mapNotNull { line ->
+            val fields = line.split('|', limit = 5)
+            if (fields.size != 5) return@mapNotNull null
+            val duration = fields[1].toIntOrNull()?.takeIf { it in 5..240 } ?: return@mapNotNull null
+            val title = runCatching {
+                String(android.util.Base64.decode(fields[4], android.util.Base64.URL_SAFE), Charsets.UTF_8)
+            }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            CustomDailyGoal(fields[0], title, duration, fields[3].split(',').filter(String::isNotBlank), fields[2])
+    }
+    .toList()
+
     suspend fun updateStreak(
         currentStreak: Int,
         longestStreak: Int,
@@ -268,6 +351,10 @@ class MindfulPreferences @Inject constructor(
             it[Keys.ACTIVE_FOCUS_END_MILLIS] = 0L
             it[Keys.ACTIVE_FOCUS_TOTAL_SECONDS] = 0
             it[Keys.ACTIVE_FOCUS_SESSION_TYPE] = ""
+            it[Keys.CUSTOM_DAILY_GOALS] = ""
+            it[Keys.ACTIVE_CUSTOM_GOAL_ID] = ""
+            it[Keys.ACTIVE_CUSTOM_GOAL_END_MILLIS] = 0L
+            it[Keys.ACTIVE_CUSTOM_GOAL_PACKAGES] = ""
             it[Keys.HARD_BLOCKING_ENABLED] = false
             it[Keys.STRICT_BLOCK_MODE] = false
         }

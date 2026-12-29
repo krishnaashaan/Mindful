@@ -65,7 +65,6 @@ fun ProfileScreen(
     onOpenAchievements: () -> Unit,
     onRedeemStreakFreeze: () -> Unit = {}
 ) {
-    var showAboutDialog by remember { mutableStateOf(false) }
     var showFreezeConfirmation by remember { mutableStateOf(false) }
     val numberFormat = remember { NumberFormat.getNumberInstance(Locale.getDefault()) }
     val xpRemaining = (state.levelInfo.nextLevelTargetXp - state.levelInfo.totalXp).coerceAtLeast(0)
@@ -332,64 +331,25 @@ fun ProfileScreen(
                             color = MindfulTheme.colors.cardBorder
                         )
                         ProfileActionRow(
+                            icon = Icons.Rounded.TrackChanges,
+                            title = "App limits",
+                            tag = "profile_app_limits_row",
+                            onClick = onOpenAppLimits
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MindfulTheme.colors.cardBorder
+                        )
+                        ProfileActionRow(
                             icon = Icons.Rounded.Person,
-                            title = "About Me",
-                            tag = "profile_about_me_row",
-                            onClick = { showAboutDialog = true }
+                            title = "Settings",
+                            tag = "profile_settings_row",
+                            onClick = onOpenSettings
                         )
                     }
                 }
             }
         }
-    }
-
-    if (showAboutDialog) {
-        AlertDialog(
-            onDismissRequest = { showAboutDialog = false },
-            shape = RoundedCornerShape(28.dp),
-            icon = {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        MindfulCrestMark(
-                            modifier = Modifier.size(34.dp),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            },
-            title = { Text("About Mindful") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "A calmer relationship with your screen, one small step at a time.",
-                        textAlign = TextAlign.Center,
-                        color = MindfulTheme.colors.mutedText
-                    )
-                    Text(
-                        "Your usage data stays on this device.",
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showAboutDialog = false
-                    onOpenSettings()
-                }) { Text("Settings") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showAboutDialog = false
-                    onOpenAppLimits()
-                }) { Text("App limits") }
-            }
-        )
     }
 
     if (showFreezeConfirmation) {

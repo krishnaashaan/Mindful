@@ -60,6 +60,23 @@ interface MindfulDao {
     @Query("SELECT COUNT(*) FROM focus_sessions WHERE completed = 1 AND completedAtMillis >= :sinceMillis")
     suspend fun getCompletedFocusSessionsSince(sinceMillis: Long): Int
 
+    @Query(
+        "SELECT COUNT(*) FROM focus_sessions WHERE completed = 1 " +
+            "AND sessionType = :sessionType AND completedAtMillis >= :sinceMillis"
+    )
+    suspend fun getCompletedFocusSessionsByTypeSince(sessionType: String, sinceMillis: Long): Int
+
+    @Query(
+        "SELECT COALESCE(SUM(completedMinutes), 0) FROM focus_sessions WHERE completed = 1 " +
+            "AND sessionType != :excludedType AND completedAtMillis >= :startMillis " +
+            "AND completedAtMillis < :endMillis"
+    )
+    suspend fun getDeepFocusMinutesBetween(
+        excludedType: String,
+        startMillis: Long,
+        endMillis: Long
+    ): Int
+
     @Query("SELECT COALESCE(SUM(completedMinutes), 0) FROM focus_sessions WHERE completed = 1")
     suspend fun getTotalFocusMinutesSync(): Int
 

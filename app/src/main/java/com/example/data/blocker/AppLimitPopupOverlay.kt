@@ -161,7 +161,8 @@ class AppLimitPopupOverlay(private val context: Context) {
         val bodyColor = if (isDark) Color.parseColor("#B5AFC2") else Color.parseColor("#5C6660")
         val pillBg = if (isDark) Color.parseColor("#2D273B") else Color.parseColor("#F3F4F0")
 
-        val isFocus = reason == BlockReason.FOCUS_SESSION_ACTIVE
+        val isCustomGoal = reason == BlockReason.CUSTOM_GOAL_ACTIVE
+        val isTimedSession = reason != BlockReason.DAILY_LIMIT_REACHED
 
         val root = object : FrameLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -194,15 +195,19 @@ class AppLimitPopupOverlay(private val context: Context) {
 
         // Top badge pill: "APP LIMIT REACHED" or "FOCUS SESSION ACTIVE"
         val badgeText = TextView(context).apply {
-            text = if (isFocus) "FOCUS MODE ACTIVE" else "APP LIMIT REACHED"
+            text = when {
+                isCustomGoal -> "CUSTOM GOAL ACTIVE"
+                isTimedSession -> "FOCUS MODE ACTIVE"
+                else -> "APP LIMIT REACHED"
+            }
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.08f
-            setTextColor(if (isFocus) accentColor else dangerColor)
+            setTextColor(if (isTimedSession) accentColor else dangerColor)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(100).toFloat()
-                setColor(if (isFocus) pillBg else dangerBg)
+                setColor(if (isTimedSession) pillBg else dangerBg)
             }
             setPadding(dp(14), dp(6), dp(14), dp(6))
         }
@@ -245,7 +250,7 @@ class AppLimitPopupOverlay(private val context: Context) {
 
         // Headline
         val headline = TextView(context).apply {
-            text = if (isFocus) "$appName is paused" else "App Limit Reached"
+            text = if (isTimedSession) "$appName is paused" else "App Limit Reached"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(titleColor)
@@ -255,8 +260,9 @@ class AppLimitPopupOverlay(private val context: Context) {
 
         // Usage summary subtitle
         val bodyText = TextView(context).apply {
-            text = if (isFocus) {
-                "You're in a Focus session with ${formatMins(focusRemainingMinutes)} remaining. $appName will unlock when your session ends."
+            text = if (isTimedSession) {
+                val sessionName = if (isCustomGoal) "your custom goal session" else "a Focus session"
+                "You're in $sessionName with ${formatMins(focusRemainingMinutes)} remaining. $appName will unlock when your session ends."
             } else {
                 val limitStr = limitMinutes?.let { formatMins(it) } ?: "your daily limit"
                 "You've reached your $limitStr daily limit for $appName (${formatMins(usedMinutes)} used today). You cannot open it again until midnight."
@@ -276,8 +282,8 @@ class AppLimitPopupOverlay(private val context: Context) {
 
         // Usage stat pill
         val statPill = TextView(context).apply {
-            text = if (isFocus) {
-                "Focus timer: ${formatMins(focusRemainingMinutes)} left"
+            text = if (isTimedSession) {
+                "${if (isCustomGoal) "Goal" else "Focus"} timer: ${formatMins(focusRemainingMinutes)} left"
             } else {
                 val limitStr = limitMinutes?.let { formatMins(it) } ?: "Limit"
                 "Today's usage: ${formatMins(usedMinutes)} / $limitStr • Locked until 12:00 AM"

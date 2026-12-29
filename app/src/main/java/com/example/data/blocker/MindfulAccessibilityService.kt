@@ -93,7 +93,10 @@ class MindfulAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
 
         val settings = latestSettings
-        if (!settings.hardBlockingEnabled) {
+        val now = System.currentTimeMillis()
+        val customGoalActive = settings.activeCustomGoalEndMillis > now &&
+            pkg in settings.activeCustomGoalPackagesCsv.split(',').filter(String::isNotBlank)
+        if (!settings.hardBlockingEnabled && !customGoalActive) {
             stopWatchdog()
             return
         }
@@ -113,14 +116,13 @@ class MindfulAccessibilityService : AccessibilityService() {
             return
         }
 
-        val now = System.currentTimeMillis()
         val todayIso = LocalDate.now().toString()
         val override = latestOverrides[pkg]
         val dailyLimit = override?.dailyLimitMinutes
 
         // Instant zero-latency path: if this package already hit its daily hard limit today,
         // kick it out immediately and display the "App Limit Reached" popup!
-        if (dailyLimit != null && dailyLimit > 0 &&
+        if (settings.hardBlockingEnabled && dailyLimit != null && dailyLimit > 0 &&
             blockerHelper.isLockedForToday(pkg, dailyLimit, todayIso)
         ) {
             val appLabel = override.appName.takeIf { it.isNotBlank() }
@@ -154,7 +156,9 @@ class MindfulAccessibilityService : AccessibilityService() {
 
     private suspend fun evaluateAndEnforce(pkg: String, nowMillis: Long, isFromWatchdog: Boolean) {
         val settings = latestSettings
-        if (!settings.hardBlockingEnabled) {
+        val customGoalActive = settings.activeCustomGoalEndMillis > nowMillis &&
+            pkg in settings.activeCustomGoalPackagesCsv.split(',').filter(String::isNotBlank)
+        if (!settings.hardBlockingEnabled && !customGoalActive) {
             stopWatchdog()
             return
         }
@@ -166,15 +170,19 @@ class MindfulAccessibilityService : AccessibilityService() {
 
         val dailyLimit = override?.dailyLimitMinutes
         val focusActive = settings.blockDistractingDuringFocus && settings.activeFocusEndMillis > nowMillis
-        val needsUsageCheck = dailyLimit != null && dailyLimit > 0
+        val needsUsageCheck = settings.hardBlockingEnabled && dailyLimit != null && dailyLimit > 0
 
-        if (!needsUsageCheck && !(focusActive && appCategory == AppCategory.DISTRACTING)) {
+        if (!needsUsageCheck &&
+            !(focusActive && appCategory == AppCategory.DISTRACTING) &&
+            !customGoalActive
+        ) {
             stopWatchdog()
             return
         }
 
         val todayIso = LocalDate.now().toString()
-        val isLockedToday = blockerHelper.isLockedForToday(pkg, dailyLimit, todayIso)
+        val isLockedToday = settings.hardBlockingEnabled &&
+            blockerHelper.isLockedForToday(pkg, dailyLimit, todayIso)
 
         val usedTodayMinutes = if (needsUsageCheck) {
             val snapshotUsedMillis = getTodayUsedMillis(pkg, nowMillis, forceRefresh = !isFromWatchdog)
@@ -207,13 +215,19 @@ class MindfulAccessibilityService : AccessibilityService() {
             dailyLimitMinutes = dailyLimit,
             usedTodayMinutes = usedTodayMinutes,
             snoozeUntilMillis = blockerHelper.getSnoozeExpiration(pkg),
+            activeCustomGoalPackages = settings.activeCustomGoalPackagesCsv
+                .split(',').filter(String::isNotBlank).toSet(),
+            activeCustomGoalEndMillis = settings.activeCustomGoalEndMillis,
             isLockedForToday = isLockedToday,
             launcherPackages = cachedLauncherPackages
         )
 
         if (decision.shouldBlock) {
             enforceBlock(decision, settings, nowMillis, todayIso)
-        } else if (needsUsageCheck || (focusActive && appCategory == AppCategory.DISTRACTING)) {
+        } else if (needsUsageCheck ||
+            (focusActive && appCategory == AppCategory.DISTRACTING) ||
+            customGoalActive
+        ) {
             // App is allowed for now, so monitor continuously while it stays in the foreground
             ensureWatchdogRunning(pkg)
         }

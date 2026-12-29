@@ -5,6 +5,7 @@ import com.example.data.blocker.AccessibilityBlockerHelper
 import com.example.data.local.AchievementEntity
 import com.example.data.local.AppCategoryOverrideEntity
 import com.example.data.local.ChallengeEntity
+import com.example.data.local.CustomDailyGoal
 import com.example.data.local.DailyUsageEntity
 import com.example.data.local.FocusSessionEntity
 import com.example.data.local.MindfulDao
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -96,6 +98,7 @@ class MindfulRepository @Inject constructor(
     val settingsFlow: Flow<UserSettings> = preferences.settingsFlow
     val totalXpFlow: Flow<Int> = dao.observeTotalXp()
     val challengesFlow: Flow<List<ChallengeEntity>> = dao.observeChallenges()
+    val customDailyGoalsFlow: Flow<List<CustomDailyGoal>> = preferences.customDailyGoalsFlow
     val achievementsFlow: Flow<List<AchievementEntity>> = dao.observeAchievements()
     val focusSessionsFlow: Flow<List<FocusSessionEntity>> = dao.observeFocusSessions()
     val totalFocusMinutesFlow: Flow<Int> = dao.observeTotalFocusMinutes()
@@ -1229,6 +1232,39 @@ class MindfulRepository @Inject constructor(
         preferences.saveActiveFocusSession(endMillis, totalSeconds, sessionTypeName)
     suspend fun clearActiveFocusSession() = preferences.clearActiveFocusSession()
 
+    suspend fun saveCustomDailyGoal(title: String, durationMinutes: Int, blockedPackages: List<String>) =
+        preferences.saveCustomDailyGoal(title, durationMinutes, blockedPackages)
+
+    suspend fun startCustomDailyGoal(goalId: String): Boolean = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            val settings = preferences.getSettingsSync()
+            if (settings.activeCustomGoalId.isNotBlank()) return@withLock false
+            val goal = preferences.customDailyGoalsFlow.first().firstOrNull { it.id == goalId }
+                ?: return@withLock false
+            preferences.startCustomDailyGoal(
+                goalId = goal.id,
+                endMillis = System.currentTimeMillis() + goal.durationMinutes * 60_000L,
+                blockedPackages = goal.blockedPackages
+            )
+            true
+        }
+    }
+
+    suspend fun completeCustomDailyGoal(goalId: String) = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            val settings = preferences.getSettingsSync()
+            if (settings.activeCustomGoalId != goalId ||
+                settings.activeCustomGoalEndMillis > System.currentTimeMillis()
+            ) return@withLock
+            val goal = preferences.customDailyGoalsFlow.first().firstOrNull { it.id == goalId }
+                ?: return@withLock
+            preferences.completeCustomDailyGoal(goalId)
+            dao.insertXpTransaction(XpTransactionEntity(source = "Custom Goal: ${goal.title}", amount = 40))
+            _newlyUnlockedBanner.value = "+40 XP earned for ${goal.title}"
+            evaluateAchievements(preferences.getSettingsSync())
+        }
+    }
+
     suspend fun resetAllLocalData() = withContext(Dispatchers.IO) {
         syncMutex.withLock {
             dao.clearDailyUsage()
@@ -1319,7 +1355,17 @@ class MindfulRepository @Inject constructor(
         val productiveAppCount = todaySnap.apps.count {
             it.category == AppCategory.PRODUCTIVE && it.totalTimeMillis > 0L
         }
-        val todayFocusCount = dao.getCompletedFocusSessionsSince(todayStartMillis)
+        val todayFocusCount = dao.getCompletedFocusSessionsSince(todayStartMillis) -
+            dao.getCompletedFocusSessionsByTypeSince(FocusSessionType.MINDFUL_BREAK.label, todayStartMillis)
+        val todayFocusMinutes = dao.getDeepFocusMinutesBetween(
+            FocusSessionType.MINDFUL_BREAK.label,
+            todayStartMillis,
+            System.currentTimeMillis()
+        )
+        val mindfulBreakCount = dao.getCompletedFocusSessionsByTypeSince(
+            FocusSessionType.MINDFUL_BREAK.label,
+            todayStartMillis
+        )
         val weekFocusCount = dao.getCompletedFocusSessionsSince(weekStartMillis)
         val hasPermission = _hasUsagePermission.value
         val morningEndMillis = today.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
@@ -1480,6 +1526,32 @@ class MindfulRepository @Inject constructor(
                 unit = "pickups",
                 xp = 25,
                 completed = hasPermission && todayTotalMins > 0 && todaySnap.screenPickups < 60,
+                periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_focus_minutes_$dailyKey",
+                title = "Spend 30 minutes in focus",
+                description = "Build a steady focus habit with dedicated timer sessions.",
+                type = "DAILY",
+                metricKey = "focus_minutes",
+                current = todayFocusMinutes,
+                target = 30,
+                unit = "min",
+                xp = 35,
+                completed = todayFocusMinutes >= 30,
+                periodKey = dailyKey
+            ),
+            makeChallenge(
+                id = "daily_mindful_break_$dailyKey",
+                title = "Take one mindful break",
+                description = "Complete a timed mindful break from the Focus screen.",
+                type = "DAILY",
+                metricKey = "mindful_break",
+                current = mindfulBreakCount,
+                target = 1,
+                unit = "break",
+                xp = 20,
+                completed = mindfulBreakCount >= 1,
                 periodKey = dailyKey
             )
         )

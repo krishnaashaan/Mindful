@@ -16,6 +16,7 @@ import com.example.domain.model.StatsPeriod
 import com.example.domain.model.WellbeingInsight
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,7 +72,8 @@ data class StatisticsUiState(
     val dailyPatternRows: List<DailyPatternRow> = emptyList(),
     val categoryInsight: String = "",
     val weeklyRecap: AnalyticsCalculator.WeeklyWellbeingRecap? = null,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val loadError: String? = null
 ) {
     val filteredApps: List<AppUsageItem>
         get() = when (appFilter) {
@@ -205,17 +207,18 @@ class StatisticsViewModel @Inject constructor(
     fun loadData() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val current = _uiState.value
-            val settings = repository.settingsFlow.first()
-            val bundle = repository.loadStatistics(current.period, current.offsetPeriods)
-            val defaultTrendIdx = bundle.chartPoints
-                .withIndex()
-                .maxByOrNull { it.value.totalMinutes }
-                ?.takeIf { it.value.totalMinutes > 0 }
-                ?.index
-            _uiState.update {
-                it.copy(
+            _uiState.update { it.copy(isLoading = true, loadError = null) }
+            try {
+                val current = _uiState.value
+                val settings = repository.settingsFlow.first()
+                val bundle = repository.loadStatistics(current.period, current.offsetPeriods)
+                val defaultTrendIdx = bundle.chartPoints
+                    .withIndex()
+                    .maxByOrNull { it.value.totalMinutes }
+                    ?.takeIf { it.value.totalMinutes > 0 }
+                    ?.index
+                _uiState.update {
+                    it.copy(
                     periodLabel = bundle.periodLabel,
                     chartPoints = bundle.chartPoints,
                     selectedTrendPointIndex = it.selectedTrendPointIndex
@@ -255,8 +258,19 @@ class StatisticsViewModel @Inject constructor(
                     categoryTrends = bundle.categoryTrends,
                     dailyPatternRows = bundle.dailyPatternRows,
                     categoryInsight = bundle.categoryInsight,
-                    isLoading = false
-                )
+                        isLoading = false
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        loadError = error.message?.takeIf(String::isNotBlank)
+                            ?: "Statistics could not be refreshed. Please try again."
+                    )
+                }
             }
         }
     }

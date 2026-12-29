@@ -3,8 +3,10 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.ChallengeEntity
+import com.example.data.local.CustomDailyGoal
 import com.example.data.local.FocusSessionEntity
 import com.example.data.repository.MindfulRepository
+import com.example.domain.model.AppUsageItem
 import com.example.domain.model.ChallengeType
 import com.example.domain.model.FocusPreset
 import com.example.domain.model.FocusSessionType
@@ -52,7 +54,19 @@ data class ChallengesUiState(
     val dailyChallenges: List<ChallengeEntity> = emptyList(),
     val weeklyChallenges: List<ChallengeEntity> = emptyList(),
     val recentFocusSessions: List<FocusSessionEntity> = emptyList(),
-    val totalFocusMinutes: Int = 0
+    val totalFocusMinutes: Int = 0,
+    val customGoals: List<CustomDailyGoal> = emptyList(),
+    val activeCustomGoalId: String = "",
+    val remainingCustomGoalSeconds: Int = 0,
+    val accessibilityEnabled: Boolean = false
+)
+
+private data class CustomGoalState(
+    val goals: List<CustomDailyGoal>,
+    val id: String,
+    val endMillis: Long,
+    val nowMillis: Long,
+    val accessibilityEnabled: Boolean
 )
 
 @HiltViewModel
@@ -61,19 +75,43 @@ class ChallengesViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _selectedTab = MutableStateFlow(ChallengeType.DAILY)
+    private val _nowMillis = MutableStateFlow(System.currentTimeMillis())
+    private val _manageableApps = MutableStateFlow<List<AppUsageItem>>(emptyList())
+    val manageableApps: StateFlow<List<AppUsageItem>> = _manageableApps.asStateFlow()
+
+    private val customGoalState = combine(
+        repository.customDailyGoalsFlow,
+        repository.settingsFlow,
+        repository.isAccessibilityEnabled,
+        _nowMillis
+    ) { goals, settings, accessibilityEnabled, now ->
+        CustomGoalState(
+            goals,
+            settings.activeCustomGoalId,
+            settings.activeCustomGoalEndMillis,
+            now,
+            accessibilityEnabled
+        )
+    }
 
     val challengesState: StateFlow<ChallengesUiState> = combine(
         _selectedTab,
         repository.challengesFlow,
         repository.focusSessionsFlow,
-        repository.totalFocusMinutesFlow
-    ) { tab, challenges, sessions, focusMins ->
+        repository.totalFocusMinutesFlow,
+        customGoalState
+    ) { tab, challenges, sessions, focusMins, custom ->
         ChallengesUiState(
             selectedTab = tab,
             dailyChallenges = challenges.filter { it.type == "DAILY" },
             weeklyChallenges = challenges.filter { it.type == "WEEKLY" },
             recentFocusSessions = sessions.take(5),
-            totalFocusMinutes = focusMins
+            totalFocusMinutes = focusMins,
+            customGoals = custom.goals,
+            activeCustomGoalId = custom.id,
+            remainingCustomGoalSeconds = (((custom.endMillis - custom.nowMillis + 999L) / 1_000L)
+                .toInt()).coerceAtLeast(0),
+            accessibilityEnabled = custom.accessibilityEnabled
         )
     }.stateIn(
         scope = viewModelScope,
@@ -88,6 +126,19 @@ class ChallengesViewModel @Inject constructor(
     private var isCompletingSession: Boolean = false
 
     init {
+        viewModelScope.launch {
+            while (true) {
+                val now = System.currentTimeMillis()
+                _nowMillis.value = now
+                val settings = repository.settingsFlow.first()
+                if (settings.activeCustomGoalId.isNotBlank() &&
+                    settings.activeCustomGoalEndMillis in 1..now
+                ) {
+                    repository.completeCustomDailyGoal(settings.activeCustomGoalId)
+                }
+                delay(if (settings.activeCustomGoalId.isNotBlank()) 1_000L else 30_000L)
+            }
+        }
         viewModelScope.launch {
             val settings = repository.settingsFlow.first()
             _focusState.update { it.copy(customMinutes = settings.customFocusMinutes) }
@@ -127,6 +178,18 @@ class ChallengesViewModel @Inject constructor(
         viewModelScope.launch {
             repository.claimChallengeReward(challengeId)
         }
+    }
+
+    fun loadManageableApps() {
+        viewModelScope.launch { _manageableApps.value = repository.getAllManageableApps() }
+    }
+
+    fun createCustomGoal(title: String, minutes: Int, packages: List<String>) {
+        viewModelScope.launch { repository.saveCustomDailyGoal(title, minutes, packages) }
+    }
+
+    fun startCustomGoal(goalId: String) {
+        viewModelScope.launch { repository.startCustomDailyGoal(goalId) }
     }
 
     fun selectPreset(preset: FocusPreset) {

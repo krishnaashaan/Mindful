@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,8 +73,14 @@ fun StatisticsScreen(
     onJumpToToday: () -> Unit,
     onSelectBar: (Int) -> Unit,
     onOpenDetailedStats: (DetailedStatsTab) -> Unit,
-    onGrantUsageAccess: () -> Unit
+    onGrantUsageAccess: () -> Unit,
+    onRetry: () -> Unit
 ) {
+    val selectedPoint = state.selectedBarIndex?.let { state.chartPoints.getOrNull(it) }
+    val animatedUsageMinutes by animateIntAsState(
+        targetValue = selectedPoint?.totalMinutes ?: state.averageDailyMinutes,
+        label = "statistics_usage_minutes"
+    )
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -188,6 +196,20 @@ fun StatisticsScreen(
                 }
             }
 
+            if (state.loadError != null) {
+                item {
+                    MindfulCard(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.62f)) {
+                        Text(
+                            state.loadError,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = onRetry, shape = CircleShape) { Text("Try again") }
+                    }
+                }
+            }
+
             // Usage permission card when needed
             if (!state.hasUsagePermission) {
                 item {
@@ -240,7 +262,6 @@ fun StatisticsScreen(
                         cornerRadius = 26.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        val selectedPoint = state.selectedBarIndex?.let { state.chartPoints.getOrNull(it) }
                         Text(
                             text = when {
                                 selectedPoint != null -> "Selected • ${selectedPoint.subtitleDate}"
@@ -253,9 +274,7 @@ fun StatisticsScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = formatDurationMinutes(
-                                    selectedPoint?.totalMinutes ?: state.averageDailyMinutes
-                                ),
+                                text = formatDurationMinutes(animatedUsageMinutes),
                                 style = MaterialTheme.typography.displayMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface

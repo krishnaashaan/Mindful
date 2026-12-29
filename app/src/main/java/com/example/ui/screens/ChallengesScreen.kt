@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,18 +23,33 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +58,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ChallengeEntity
+import com.example.data.local.CustomDailyGoal
+import com.example.domain.model.AppUsageItem
 import com.example.domain.model.ChallengeType
 import com.example.ui.components.AnimatedLinearProgress
 import com.example.ui.components.MindfulCard
@@ -51,19 +69,33 @@ import com.example.ui.components.formatDurationMinutes
 import com.example.ui.theme.MindfulTheme
 import com.example.ui.viewmodel.ChallengesUiState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import java.time.LocalDate
 
 @Composable
 fun ChallengesScreen(
     state: ChallengesUiState,
+    manageableApps: List<AppUsageItem>,
     onSelectTab: (ChallengeType) -> Unit,
     onClaimChallenge: (String) -> Unit,
+    onLoadManageableApps: () -> Unit,
+    onCreateCustomGoal: (String, Int, List<String>) -> Unit,
+    onStartCustomGoal: (String) -> Unit,
+    onRequestAccessibilitySetup: () -> Unit,
     onOpenFocusTimer: () -> Unit
 ) {
-    val visibleGoals = listOf("screen_time", "focus_count", "productive_apps", "social_before_ten")
-        .mapNotNull { metric -> state.dailyChallenges.firstOrNull { it.metricKey == metric } }
+    val visibleGoals = state.dailyChallenges
     val weeklyGoal = state.weeklyChallenges.firstOrNull { it.metricKey == "weekly_screen_time" }
         ?: state.weeklyChallenges.firstOrNull { it.metricKey == "weekly_goals" }
     val selectedGoals = if (state.selectedTab == ChallengeType.DAILY) visibleGoals else state.weeklyChallenges
+    var showCustomGoalDialog by remember { mutableStateOf(false) }
+    var goalTitle by remember { mutableStateOf("") }
+    var goalMinutes by remember { mutableIntStateOf(60) }
+    val blockedPackages = remember { mutableStateListOf<String>() }
+
+    LaunchedEffect(showCustomGoalDialog) {
+        if (showCustomGoalDialog) onLoadManageableApps()
+    }
 
     Box(
         modifier = Modifier
@@ -181,7 +213,130 @@ fun ChallengesScreen(
                     )
                 }
             }
+
+            if (state.selectedTab == ChallengeType.DAILY) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Custom goals", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Choose a goal and optionally pause apps until it’s done.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MindfulTheme.colors.mutedText
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                goalTitle = ""
+                                goalMinutes = 60
+                                blockedPackages.clear()
+                                showCustomGoalDialog = true
+                            },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.testTag("custom_goal_add")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = "Create custom goal",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(10.dp).size(22.dp)
+                            )
+                        }
+                    }
+                }
+                if (state.customGoals.isEmpty()) {
+                    item {
+                        MindfulCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                "Create a goal like “Study for one hour” and choose distracting apps to block during the session.",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                } else {
+                    items(state.customGoals, key = { it.id }) { goal ->
+                        CustomGoalCard(
+                            goal = goal,
+                            state = state,
+                            onStart = onStartCustomGoal,
+                            onRequestAccessibilitySetup = onRequestAccessibilitySetup
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    if (showCustomGoalDialog) {
+        AlertDialog(
+            onDismissRequest = { showCustomGoalDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Create a custom goal") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().height(440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = goalTitle,
+                        onValueChange = { goalTitle = it.take(50) },
+                        label = { Text("Goal") },
+                        placeholder = { Text("Study for one hour") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("custom_goal_title")
+                    )
+                    Text("Session length · $goalMinutes min", style = MaterialTheme.typography.titleSmall)
+                    Slider(
+                        value = goalMinutes.toFloat(),
+                        onValueChange = { goalMinutes = (it / 5f).toInt() * 5 },
+                        valueRange = 15f..120f,
+                        steps = 20,
+                        modifier = Modifier.testTag("custom_goal_duration")
+                    )
+                    Text("Apps to block until the session ends", style = MaterialTheme.typography.titleSmall)
+                    if (manageableApps.isEmpty()) {
+                        Text("No launchable apps found.", color = MindfulTheme.colors.mutedText)
+                    }
+                    manageableApps.forEach { app ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (app.packageName in blockedPackages) blockedPackages.remove(app.packageName)
+                                else blockedPackages.add(app.packageName)
+                            },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = app.packageName in blockedPackages,
+                                onCheckedChange = { checked ->
+                                    if (checked) blockedPackages.add(app.packageName)
+                                    else blockedPackages.remove(app.packageName)
+                                }
+                            )
+                            Text(app.appName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (blockedPackages.isNotEmpty() && !state.accessibilityEnabled) {
+                        Text(
+                            "Mindful’s Accessibility service must be enabled to block selected apps.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = goalTitle.isNotBlank(),
+                    onClick = {
+                        onCreateCustomGoal(goalTitle.trim(), goalMinutes, blockedPackages.toList())
+                        showCustomGoalDialog = false
+                    },
+                    modifier = Modifier.testTag("custom_goal_save")
+                ) { Text("Save goal") }
+            },
+            dismissButton = { TextButton(onClick = { showCustomGoalDialog = false }) { Text("Cancel") } }
+        )
     }
 }
 
@@ -225,14 +380,31 @@ private fun GoalListRow(
                 )
             }
             Spacer(Modifier.width(10.dp))
-            Text(
-                text = goal.title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = goal.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val progress = if (goal.targetValue > 0) {
+                    (goal.currentValue.toFloat() / goal.targetValue).coerceIn(0f, 1f)
+                } else 0f
+                Text(
+                    if (goal.unitLabel == "min") {
+                        "${formatDurationMinutes(goal.currentValue)} / ${formatDurationMinutes(goal.targetValue)}"
+                    } else "${goal.currentValue} / ${goal.targetValue} ${goal.unitLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MindfulTheme.colors.mutedText
+                )
+                AnimatedLinearProgress(
+                    progress = progress,
+                    height = 4.dp,
+                    fillColor = if (goal.completed) MindfulTheme.colors.productiveSage
+                    else MaterialTheme.colorScheme.primary
+                )
+            }
             AnimatedVisibility(visible = !goal.completed, enter = fadeIn(tween(180)), exit = fadeOut(tween(140))) {
                 Spacer(Modifier.width(8.dp))
                 Surface(
@@ -261,6 +433,76 @@ private fun GoalListRow(
     } else {
         Box(modifier = Modifier.fillMaxWidth().testTag("goal_${goal.metricKey}")) {
             rowContent()
+        }
+    }
+}
+
+@Composable
+private fun CustomGoalCard(
+    goal: CustomDailyGoal,
+    state: ChallengesUiState,
+    onStart: (String) -> Unit,
+    onRequestAccessibilitySetup: () -> Unit
+) {
+    val active = state.activeCustomGoalId == goal.id && state.remainingCustomGoalSeconds > 0
+    val complete = goal.completedDateIso == LocalDate.now().toString()
+    val otherActive = state.activeCustomGoalId.isNotBlank() && !active
+    val progress = if (active) {
+        1f - state.remainingCustomGoalSeconds.toFloat() / (goal.durationMinutes * 60f)
+    } else if (complete) 1f else 0f
+    MindfulCard(
+        modifier = Modifier.fillMaxWidth().testTag("custom_goal_${goal.id}"),
+        containerColor = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+        else MaterialTheme.colorScheme.surface
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (complete) Icons.Rounded.CheckCircle else Icons.Rounded.Event,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(goal.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${goal.durationMinutes} min · ${goal.blockedPackages.size} apps selected",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MindfulTheme.colors.mutedText
+                )
+            }
+            if (complete) Text("Done", color = MindfulTheme.colors.productiveSage)
+        }
+        if (active) {
+            Spacer(Modifier.height(9.dp))
+            AnimatedLinearProgress(progress.coerceIn(0f, 1f), height = 7.dp)
+            Text(
+                if (goal.blockedPackages.isEmpty()) "Goal session running"
+                else "${(state.remainingCustomGoalSeconds + 59) / 60} min left · selected apps paused",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        } else if (!complete) {
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    if (goal.blockedPackages.isNotEmpty() && !state.accessibilityEnabled) {
+                        onRequestAccessibilitySetup()
+                    } else {
+                        onStart(goal.id)
+                    }
+                },
+                enabled = !otherActive,
+                modifier = Modifier.fillMaxWidth().testTag("custom_goal_start_${goal.id}")
+            ) {
+                Text(
+                    when {
+                        otherActive -> "Another session is active"
+                        goal.blockedPackages.isNotEmpty() && !state.accessibilityEnabled -> "Set up app blocking"
+                        else -> "Start session"
+                    }
+                )
+            }
         }
     }
 }

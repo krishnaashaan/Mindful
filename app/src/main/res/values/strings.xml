@@ -19,6 +19,8 @@
     <string name="nav_profile">You</string>
     <string name="nav_focus">Focus</string>
     <string name="nav_limits">Limits</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_badges">Badges</string>
 
     <string name="home_screen_time_title">Today\'s Screen Time</string>
     <string name="home_daily_goals_title">Daily Goals</string>
@@ -49,8 +51,8 @@
     <string name="blocked_open_button">Open Mindful</string>
 
     <string name="accessibility_service_label">Mindful App Blocker</string>
-    <string name="accessibility_service_description">Detects when a blocked app opens so Mindful can enforce your daily app limits and Focus sessions. Mindful never reads screen text, keystrokes, or personal content.</string>
+    <string name="accessibility_service_description">Detects when an app opens so Mindful can enforce daily limits, Focus sessions, and custom-goal app blocks. Mindful never reads screen text, keystrokes, or personal content.</string>
     <string name="accessibility_disclosure_title">Enable App Blocker Access</string>
-    <string name="accessibility_disclosure_body">To hard-block apps after you reach a daily limit or while a Focus session is active, Mindful uses the Android Accessibility Service solely to detect which app package opens in the foreground.</string>
+    <string name="accessibility_disclosure_body">To enforce daily app limits, Focus sessions, and custom-goal app blocks, Mindful uses the Android Accessibility Service solely to detect which app package opens in the foreground.</string>
     <string name="accessibility_disclosure_privacy" formatted="false">Mindful cannot read your screen content, messages, or keystrokes, and all data stays 100% offline on your device.</string>
 </resources>

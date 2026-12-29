@@ -160,8 +160,7 @@ private fun isDestinationSelected(dest: TopLevelDestination, currentDestination:
         AchievementsRoute -> currentDestination?.hasRoute<AchievementsRoute>() == true
         ProfileRoute -> currentDestination?.hasRoute<ProfileRoute>() == true ||
             currentDestination?.hasRoute<SettingsRoute>() == true ||
-            currentDestination?.hasRoute<MyProgressRoute>() == true ||
-            currentDestination?.hasRoute<AchievementsRoute>() == true
+            currentDestination?.hasRoute<MyProgressRoute>() == true
         else -> false
     }
 }
@@ -225,19 +224,25 @@ private fun MindfulAppRoot(
         val navFocusLabel = stringResource(R.string.nav_focus)
         val navLimitsLabel = stringResource(R.string.nav_limits)
         val navProfileLabel = stringResource(R.string.nav_profile)
+        val navStatsLabel = stringResource(R.string.nav_stats)
+        val navBadgesLabel = stringResource(R.string.nav_badges)
 
         val topDestinations = remember(
             navHomeLabel,
             navChallengesLabel,
             navFocusLabel,
             navLimitsLabel,
-            navProfileLabel
+            navProfileLabel,
+            navStatsLabel,
+            navBadgesLabel
         ) {
             listOf(
                 TopLevelDestination(HomeRoute, navHomeLabel, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
                 TopLevelDestination(FocusRoute, navFocusLabel, Icons.Rounded.Timer, Icons.Outlined.Timer, "nav_focus"),
                 TopLevelDestination(ChallengesRoute, navChallengesLabel, Icons.Rounded.Flag, Icons.Outlined.Flag, "nav_challenges"),
                 TopLevelDestination(AppLimitsRoute, navLimitsLabel, Icons.Rounded.HourglassBottom, Icons.Outlined.HourglassBottom, "nav_limits"),
+                TopLevelDestination(StatisticsRoute, navStatsLabel, Icons.Rounded.BarChart, Icons.Outlined.BarChart, "nav_stats"),
+                TopLevelDestination(AchievementsRoute, navBadgesLabel, Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents, "nav_achievements"),
                 TopLevelDestination(ProfileRoute, navProfileLabel, Icons.Rounded.Person, Icons.Outlined.Person, "nav_profile")
             )
         }
@@ -380,7 +385,8 @@ private fun MindfulAppRoot(
                                         statsViewModel.selectDetailedTab(tab)
                                         navController.navigate(DetailedStatisticsRoute(tab.name))
                                     },
-                                    onGrantUsageAccess = openUsageSettings
+                                    onGrantUsageAccess = openUsageSettings,
+                                    onRetry = statsViewModel::loadData
                                 )
                             }
 
@@ -421,10 +427,16 @@ private fun MindfulAppRoot(
 
                             composable<ChallengesRoute> {
                                 val chState by challengesViewModel.challengesState.collectAsStateWithLifecycle()
+                                val manageableApps by challengesViewModel.manageableApps.collectAsStateWithLifecycle()
                                 ChallengesScreen(
                                     state = chState,
+                                    manageableApps = manageableApps,
                                     onSelectTab = challengesViewModel::selectChallengeTab,
                                     onClaimChallenge = challengesViewModel::claimChallenge,
+                                    onLoadManageableApps = challengesViewModel::loadManageableApps,
+                                    onCreateCustomGoal = challengesViewModel::createCustomGoal,
+                                    onStartCustomGoal = challengesViewModel::startCustomGoal,
+                                    onRequestAccessibilitySetup = requestAccessibilitySetup,
                                     onOpenFocusTimer = { navController.navigate(FocusRoute) }
                                 )
                             }
@@ -628,13 +640,15 @@ private fun ExpressiveFloatingNavBar(
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = dest.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) MaterialTheme.colorScheme.primary else contentColor,
-                        maxLines = 1
-                    )
+                    if (selected) {
+                        Text(
+                            text = dest.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

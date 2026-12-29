@@ -4,7 +4,8 @@ import com.example.domain.model.AppCategory
 
 enum class BlockReason {
     DAILY_LIMIT_REACHED,
-    FOCUS_SESSION_ACTIVE
+    FOCUS_SESSION_ACTIVE,
+    CUSTOM_GOAL_ACTIVE
 }
 
 data class BlockDecision(
@@ -82,31 +83,44 @@ object AppBlockPolicyEngine {
         dailyLimitMinutes: Int?,
         usedTodayMinutes: Int,
         snoozeUntilMillis: Long?,
+        activeCustomGoalPackages: Set<String> = emptySet(),
+        activeCustomGoalEndMillis: Long = 0L,
         isLockedForToday: Boolean = false,
         launcherPackages: Set<String> = emptySet(),
         imePackages: Set<String> = emptySet()
     ): BlockDecision {
-        if (!hardBlockingEnabled) {
-            return BlockDecision(shouldBlock = false, packageName = packageName, appName = appName)
-        }
-
         if (isProtectedSystemPackage(packageName, ownPackageName, launcherPackages, imePackages)) {
             return BlockDecision(shouldBlock = false, packageName = packageName, appName = appName)
         }
 
-        // Rule 1 (Strict Hard Limit): Once a daily limit is reached, the app is strictly locked
-        // for the rest of the day and CANNOT be bypassed or snoozed.
-        val hasValidLimit = dailyLimitMinutes != null && dailyLimitMinutes > 0
-        if (hasValidLimit && (isLockedForToday || usedTodayMinutes >= dailyLimitMinutes!!)) {
-            val effectiveUsed = maxOf(usedTodayMinutes, dailyLimitMinutes!!)
+        if (hardBlockingEnabled && dailyLimitMinutes != null && dailyLimitMinutes > 0 &&
+            (isLockedForToday || usedTodayMinutes >= dailyLimitMinutes)
+        ) {
             return BlockDecision(
                 shouldBlock = true,
                 reason = BlockReason.DAILY_LIMIT_REACHED,
                 packageName = packageName,
                 appName = appName,
-                usedMinutes = effectiveUsed,
+                usedMinutes = maxOf(usedTodayMinutes, dailyLimitMinutes),
                 limitMinutes = dailyLimitMinutes
             )
+        }
+
+        if (packageName in activeCustomGoalPackages && activeCustomGoalEndMillis > nowMillis) {
+            val remaining = (((activeCustomGoalEndMillis - nowMillis) + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+            return BlockDecision(
+                shouldBlock = true,
+                reason = BlockReason.CUSTOM_GOAL_ACTIVE,
+                packageName = packageName,
+                appName = appName,
+                usedMinutes = usedTodayMinutes,
+                limitMinutes = dailyLimitMinutes,
+                focusRemainingMinutes = remaining
+            )
+        }
+
+        if (!hardBlockingEnabled) {
+            return BlockDecision(shouldBlock = false, packageName = packageName, appName = appName)
         }
 
         // Focus-session pause can respect a temporary snooze only when strict mode is off
