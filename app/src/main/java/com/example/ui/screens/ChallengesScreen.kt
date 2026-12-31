@@ -61,6 +61,7 @@ import com.example.data.local.ChallengeEntity
 import com.example.data.local.CustomDailyGoal
 import com.example.domain.model.AppUsageItem
 import com.example.domain.model.ChallengeType
+import com.example.domain.model.ConsistencyRating
 import com.example.ui.components.AnimatedLinearProgress
 import com.example.ui.components.MindfulCard
 import com.example.ui.components.MindfulSegmentedPill
@@ -71,6 +72,7 @@ import com.example.ui.viewmodel.ChallengesUiState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun ChallengesScreen(
@@ -78,6 +80,7 @@ fun ChallengesScreen(
     manageableApps: List<AppUsageItem>,
     onSelectTab: (ChallengeType) -> Unit,
     onClaimChallenge: (String) -> Unit,
+    onTogglePlannedBreak: (String) -> Unit,
     onLoadManageableApps: () -> Unit,
     onCreateCustomGoal: (String, Int, List<String>) -> Unit,
     onStartCustomGoal: (String) -> Unit,
@@ -162,6 +165,14 @@ fun ChallengesScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                ConsistencySummaryCard(
+                    rating = state.consistencyRating,
+                    plannedBreakDates = state.plannedBreakDates,
+                    onTogglePlannedBreak = onTogglePlannedBreak
+                )
             }
 
             item {
@@ -336,6 +347,123 @@ fun ChallengesScreen(
                 ) { Text("Save goal") }
             },
             dismissButton = { TextButton(onClick = { showCustomGoalDialog = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun ConsistencySummaryCard(
+    rating: ConsistencyRating,
+    plannedBreakDates: Set<String>,
+    onTogglePlannedBreak: (String) -> Unit
+) {
+    var showPlannedBreakDialog by remember { mutableStateOf(false) }
+    MindfulCard(
+        modifier = Modifier.fillMaxWidth().testTag("consistency_summary"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "14-day consistency",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "${rating.completedDays} of ${rating.eligibleDays} tracked days completed",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MindfulTheme.colors.mutedText
+                    )
+                }
+                Text(
+                    "${rating.score}%",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            AnimatedLinearProgress(
+                progress = rating.score / 100f,
+                height = 6.dp,
+                fillColor = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                buildString {
+                    append("Missed commitments: ${rating.missedCommitments}")
+                    if (rating.eligibleDays > 0) {
+                        append(" · ")
+                        append(
+                            when {
+                                rating.trendPercentagePoints > 0 -> "+${rating.trendPercentagePoints} pts recently"
+                                rating.trendPercentagePoints < 0 -> "${rating.trendPercentagePoints} pts recently"
+                                else -> "steady recently"
+                            }
+                        )
+                    }
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MindfulTheme.colors.mutedText
+            )
+            Text(
+                rating.suggestion,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            TextButton(
+                onClick = { showPlannedBreakDialog = true },
+                modifier = Modifier.testTag("planned_break_toggle")
+            ) {
+                Text("Plan a day off")
+            }
+        }
+    }
+
+    if (showPlannedBreakDialog) {
+        val today = LocalDate.now()
+        val upcomingDates = (1L..14L).map(today::plusDays)
+        val upcomingBreakCount = upcomingDates.count { it.toString() in plannedBreakDates }
+        AlertDialog(
+            onDismissRequest = { showPlannedBreakDialog = false },
+            title = { Text("Plan a break") },
+            text = {
+                Column(
+                    modifier = Modifier.height(360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "A planned day off won't count as a missed commitment or interrupt your streak. Choose one of the next 14 days.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MindfulTheme.colors.mutedText
+                    )
+                    upcomingDates.forEach { date ->
+                        val dateIso = date.toString()
+                        val isPlanned = dateIso in plannedBreakDates
+                        TextButton(
+                            enabled = isPlanned || upcomingBreakCount < 2,
+                            onClick = {
+                                onTogglePlannedBreak(dateIso)
+                                showPlannedBreakDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (isPlanned) {
+                                    "Cancel ${date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))}"
+                                } else {
+                                    "Plan ${date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))}"
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPlannedBreakDialog = false }) { Text("Done") }
+            }
         )
     }
 }

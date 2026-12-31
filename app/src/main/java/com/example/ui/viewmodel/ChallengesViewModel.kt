@@ -8,6 +8,7 @@ import com.example.data.local.FocusSessionEntity
 import com.example.data.repository.MindfulRepository
 import com.example.domain.model.AppUsageItem
 import com.example.domain.model.ChallengeType
+import com.example.domain.model.ConsistencyRating
 import com.example.domain.model.FocusPreset
 import com.example.domain.model.FocusSessionType
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
 
@@ -33,6 +35,7 @@ data class FocusTimerState(
     val isRunning: Boolean = false,
     val ambientCalmMode: Boolean = true,
     val customMinutes: Int = 20,
+    val sessionAwardKey: String = "",
     val lastCompletedXp: Int? = null,
     val lastCompletedMinutes: Int? = null
 ) {
@@ -58,7 +61,9 @@ data class ChallengesUiState(
     val customGoals: List<CustomDailyGoal> = emptyList(),
     val activeCustomGoalId: String = "",
     val remainingCustomGoalSeconds: Int = 0,
-    val accessibilityEnabled: Boolean = false
+    val accessibilityEnabled: Boolean = false,
+    val consistencyRating: ConsistencyRating = ConsistencyRating(),
+    val plannedBreakDates: Set<String> = emptySet()
 )
 
 private data class CustomGoalState(
@@ -67,6 +72,11 @@ private data class CustomGoalState(
     val endMillis: Long,
     val nowMillis: Long,
     val accessibilityEnabled: Boolean
+)
+
+private data class GamificationState(
+    val consistencyRating: ConsistencyRating,
+    val plannedBreakDates: Set<String>
 )
 
 @HiltViewModel
@@ -78,6 +88,13 @@ class ChallengesViewModel @Inject constructor(
     private val _nowMillis = MutableStateFlow(System.currentTimeMillis())
     private val _manageableApps = MutableStateFlow<List<AppUsageItem>>(emptyList())
     val manageableApps: StateFlow<List<AppUsageItem>> = _manageableApps.asStateFlow()
+
+    private val gamificationState = combine(
+        repository.consistencyFlow,
+        repository.plannedBreaksFlow
+    ) { consistency, breaks ->
+        GamificationState(consistency, breaks.mapTo(mutableSetOf()) { it.dateIso })
+    }
 
     private val customGoalState = combine(
         repository.customDailyGoalsFlow,
@@ -94,13 +111,18 @@ class ChallengesViewModel @Inject constructor(
         )
     }
 
+    private val fullCustomGoalState = combine(customGoalState, gamificationState) { custom, gamification ->
+        custom to gamification
+    }
+
     val challengesState: StateFlow<ChallengesUiState> = combine(
         _selectedTab,
         repository.challengesFlow,
         repository.focusSessionsFlow,
         repository.totalFocusMinutesFlow,
-        customGoalState
-    ) { tab, challenges, sessions, focusMins, custom ->
+        fullCustomGoalState
+    ) { tab, challenges, sessions, focusMins, state ->
+        val (custom, gamification) = state
         ChallengesUiState(
             selectedTab = tab,
             dailyChallenges = challenges.filter { it.type == "DAILY" },
@@ -111,7 +133,9 @@ class ChallengesViewModel @Inject constructor(
             activeCustomGoalId = custom.id,
             remainingCustomGoalSeconds = (((custom.endMillis - custom.nowMillis + 999L) / 1_000L)
                 .toInt()).coerceAtLeast(0),
-            accessibilityEnabled = custom.accessibilityEnabled
+            accessibilityEnabled = custom.accessibilityEnabled,
+            consistencyRating = gamification.consistencyRating,
+            plannedBreakDates = gamification.plannedBreakDates
         )
     }.stateIn(
         scope = viewModelScope,
@@ -157,14 +181,15 @@ class ChallengesViewModel @Inject constructor(
                             sessionType = restoredType,
                             totalSeconds = savedTotal,
                             remainingSeconds = remaining.coerceAtMost(savedTotal),
-                            isRunning = true
+                            isRunning = true,
+                            sessionAwardKey = "focus-session:$savedEnd"
                         )
                     }
                     launchCountdownLoop(savedEnd)
                 } else {
                     repository.clearActiveFocusSession()
                     val mins = (savedTotal / 60).coerceAtLeast(1)
-                    completeSession(restoredType, mins, mins)
+                    completeSession(restoredType, mins, mins, "focus-session:$savedEnd")
                 }
             }
         }
@@ -177,6 +202,12 @@ class ChallengesViewModel @Inject constructor(
     fun claimChallenge(challengeId: String) {
         viewModelScope.launch {
             repository.claimChallengeReward(challengeId)
+        }
+    }
+
+    fun togglePlannedBreak(dateIso: String) {
+        viewModelScope.launch {
+            repository.togglePlannedBreak(dateIso)
         }
     }
 
@@ -249,7 +280,12 @@ class ChallengesViewModel @Inject constructor(
         val elapsedMins = ((state.totalSeconds - state.remainingSeconds) / 60).coerceAtLeast(1)
         pauseTimer()
         _focusState.update { it.copy(remainingSeconds = it.totalSeconds, isRunning = false) }
-        completeSession(state.sessionType, (state.totalSeconds / 60).coerceAtLeast(1), elapsedMins)
+        completeSession(
+            state.sessionType,
+            (state.totalSeconds / 60).coerceAtLeast(1),
+            elapsedMins,
+            state.sessionAwardKey
+        )
     }
 
     fun dismissCompletionDialog() {
@@ -263,7 +299,9 @@ class ChallengesViewModel @Inject constructor(
         timerJob?.cancel()
         val current = _focusState.value
         val endTimeMillis = System.currentTimeMillis() + (current.remainingSeconds * 1_000L)
-        _focusState.update { it.copy(isRunning = true) }
+        _focusState.update {
+            it.copy(isRunning = true, sessionAwardKey = "focus-session:$endTimeMillis")
+        }
         viewModelScope.launch {
             repository.saveActiveFocusSession(
                 endMillis = endTimeMillis,
@@ -292,7 +330,8 @@ class ChallengesViewModel @Inject constructor(
                     completeSession(
                         sessionType = finished.sessionType,
                         plannedMinutes = (finished.totalSeconds / 60).coerceAtLeast(1),
-                        completedMinutes = (finished.totalSeconds / 60).coerceAtLeast(1)
+                        completedMinutes = (finished.totalSeconds / 60).coerceAtLeast(1),
+                        sessionAwardKey = "focus-session:$endTimeMillis"
                     )
                     break
                 }
@@ -312,14 +351,20 @@ class ChallengesViewModel @Inject constructor(
     private fun completeSession(
         sessionType: FocusSessionType,
         plannedMinutes: Int,
-        completedMinutes: Int
+        completedMinutes: Int,
+        sessionAwardKey: String
     ) {
         if (isCompletingSession) return
         isCompletingSession = true
         viewModelScope.launch {
             try {
                 repository.clearActiveFocusSession()
-                val xp = repository.recordCompletedFocusSession(sessionType, plannedMinutes, completedMinutes)
+                val xp = repository.recordCompletedFocusSession(
+                    sessionType,
+                    plannedMinutes,
+                    completedMinutes,
+                    sessionAwardKey
+                )
                 _focusState.update {
                     it.copy(
                         remainingSeconds = it.totalSeconds,

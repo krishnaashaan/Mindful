@@ -14,6 +14,7 @@ import com.example.domain.model.AnalyticsCalculator
 import com.example.domain.model.AdaptiveGoalCalculator
 import com.example.domain.model.AppCategory
 import com.example.domain.model.AppUsageItem
+import com.example.domain.model.ConsistencyCalculator
 import com.example.domain.model.DetailedAppCategory
 import com.example.domain.model.LevelCalculator
 import com.example.domain.model.MindfulScoreCalculator
@@ -66,6 +67,43 @@ class MindfulCoreUnitTests {
 
         val maxCap = LevelCalculator.fromXp(1_000_000)
         assertEquals(50, maxCap.level)
+    }
+
+    @Test
+    fun consistencyCalculator_usesTrackedDaysStableGoalsAndExcludesPlannedBreaks() {
+        val today = LocalDate.of(2026, 6, 14)
+        val rows = (1..14).map { day ->
+            val date = LocalDate.of(2026, 6, day)
+            DailyUsageEntity(
+                dateIso = date.toString(),
+                totalMinutes = if (day <= 7) 120 else 300,
+                productiveMinutes = 0,
+                distractingMinutes = 0,
+                goalMinutes = 240,
+                goalMet = day <= 7,
+                lastSyncedAtMillis = 0L
+            )
+        } + DailyUsageEntity(
+            dateIso = "2026-05-31",
+            totalMinutes = 10,
+            productiveMinutes = 0,
+            distractingMinutes = 0,
+            goalMinutes = 240,
+            goalMet = true,
+            lastSyncedAtMillis = 0L
+        )
+
+        val rating = ConsistencyCalculator.calculate(
+            rows = rows,
+            plannedBreakDates = setOf("2026-06-13"),
+            today = today
+        )
+
+        assertEquals(13, rating.eligibleDays)
+        assertEquals(7, rating.completedDays)
+        assertEquals(6, rating.missedCommitments)
+        assertEquals(54, rating.score)
+        assertEquals(-100, rating.trendPercentagePoints)
     }
 
     @Test
@@ -719,6 +757,53 @@ class MindfulCoreUnitTests {
         )
         assertEquals(4, focusMaintained.currentStreak)
         assertEquals(today.toString(), focusMaintained.lastStreakDateIso)
+    }
+
+    @Test
+    fun analyticsCalculator_streakUsesHistoricalGoalAndPlannedBreakDoesNotResetStreak() {
+        val today = LocalDate.of(2026, 6, 10)
+        val yesterday = today.minusDays(1)
+        val twoDaysAgo = today.minusDays(2)
+        fun row(date: LocalDate, minutes: Int, goal: Int) = DailyUsageEntity(
+            dateIso = date.toString(),
+            totalMinutes = minutes,
+            productiveMinutes = 0,
+            distractingMinutes = 0,
+            goalMinutes = goal,
+            goalMet = minutes in 1..goal,
+            lastSyncedAtMillis = 0L
+        )
+
+        val historicalGoalResult = AnalyticsCalculator.evaluateStreak(
+            today = today,
+            dailyGoalMinutes = 300,
+            recentRowsByDate = mapOf(
+                twoDaysAgo to row(twoDaysAgo, 150, 180),
+                yesterday to row(yesterday, 150, 180),
+                today to row(today, 200, 180)
+            ),
+            currentStreak = 5,
+            longestStreak = 5,
+            lastStreakDateIso = today.toString()
+        )
+        assertEquals(4, historicalGoalResult.currentStreak)
+        assertEquals(yesterday.toString(), historicalGoalResult.lastStreakDateIso)
+
+        val plannedBreakResult = AnalyticsCalculator.evaluateStreak(
+            today = today,
+            dailyGoalMinutes = 300,
+            recentRowsByDate = mapOf(
+                twoDaysAgo to row(twoDaysAgo, 150, 180),
+                yesterday to row(yesterday, 200, 180),
+                today to row(today, 0, 300)
+            ),
+            currentStreak = 4,
+            longestStreak = 4,
+            lastStreakDateIso = twoDaysAgo.toString(),
+            plannedBreakDates = setOf(yesterday)
+        )
+        assertEquals(4, plannedBreakResult.currentStreak)
+        assertEquals(yesterday.toString(), plannedBreakResult.lastStreakDateIso)
     }
 
     @Test

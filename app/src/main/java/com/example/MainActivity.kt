@@ -433,6 +433,7 @@ private fun MindfulAppRoot(
                                     manageableApps = manageableApps,
                                     onSelectTab = challengesViewModel::selectChallengeTab,
                                     onClaimChallenge = challengesViewModel::claimChallenge,
+                                    onTogglePlannedBreak = challengesViewModel::togglePlannedBreak,
                                     onLoadManageableApps = challengesViewModel::loadManageableApps,
                                     onCreateCustomGoal = challengesViewModel::createCustomGoal,
                                     onStartCustomGoal = challengesViewModel::startCustomGoal,

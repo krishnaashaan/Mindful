@@ -30,9 +30,10 @@ interface MindfulDao {
 
     @Query(
         "UPDATE daily_usage SET goalMinutes = :goalMinutes, " +
-            "goalMet = CASE WHEN totalMinutes >= 1 AND totalMinutes <= :goalMinutes THEN 1 ELSE 0 END"
+            "goalMet = CASE WHEN totalMinutes >= 1 AND totalMinutes <= :goalMinutes THEN 1 ELSE 0 END " +
+            "WHERE dateIso = :dateIso"
     )
-    suspend fun recalculateAllDailyGoals(goalMinutes: Int)
+    suspend fun recalculateDailyGoal(dateIso: String, goalMinutes: Int)
 
     // App Category & Limits
     @Query("SELECT * FROM app_category_overrides ORDER BY appName ASC")
@@ -134,6 +135,40 @@ interface MindfulDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertXpTransaction(tx: XpTransactionEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertGamificationAward(award: GamificationAwardEntity): Long
+
+    @androidx.room.Transaction
+    suspend fun awardXpOnce(award: GamificationAwardEntity, tx: XpTransactionEntity): Boolean {
+        if (insertGamificationAward(award) == -1L) return false
+        insertXpTransaction(tx)
+        return true
+    }
+
+    @androidx.room.Transaction
+    suspend fun recordFocusSessionAndAwardOnce(
+        award: GamificationAwardEntity,
+        session: FocusSessionEntity,
+        tx: XpTransactionEntity
+    ): Boolean {
+        if (insertGamificationAward(award) == -1L) return false
+        insertFocusSession(session)
+        insertXpTransaction(tx)
+        return true
+    }
+
+    @Query("SELECT * FROM planned_breaks ORDER BY dateIso ASC")
+    fun observePlannedBreaks(): Flow<List<PlannedBreakEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlannedBreak(plannedBreak: PlannedBreakEntity)
+
+    @Query("DELETE FROM planned_breaks WHERE dateIso = :dateIso")
+    suspend fun deletePlannedBreak(dateIso: String)
+
+    @Query("DELETE FROM planned_breaks WHERE dateIso < :cutoffDateIso")
+    suspend fun pruneOldPlannedBreaks(cutoffDateIso: String)
+
     // Clear all local data (Privacy reset)
     @Query("DELETE FROM daily_usage")
     suspend fun clearDailyUsage()
@@ -152,4 +187,10 @@ interface MindfulDao {
 
     @Query("DELETE FROM xp_transactions")
     suspend fun clearXpTransactions()
+
+    @Query("DELETE FROM gamification_awards")
+    suspend fun clearGamificationAwards()
+
+    @Query("DELETE FROM planned_breaks")
+    suspend fun clearPlannedBreaks()
 }

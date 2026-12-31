@@ -8,8 +8,10 @@ import com.example.data.local.ChallengeEntity
 import com.example.data.local.CustomDailyGoal
 import com.example.data.local.DailyUsageEntity
 import com.example.data.local.FocusSessionEntity
+import com.example.data.local.GamificationAwardEntity
 import com.example.data.local.MindfulDao
 import com.example.data.local.MindfulPreferences
+import com.example.data.local.PlannedBreakEntity
 import com.example.data.local.UserSettings
 import com.example.data.local.XpTransactionEntity
 import com.example.data.usage.UsageStatsDataSource
@@ -20,6 +22,8 @@ import com.example.domain.model.AppCategory
 import com.example.domain.model.AppUsageItem
 import com.example.domain.model.CategoryTrendData
 import com.example.domain.model.CategoryUsageSummary
+import com.example.domain.model.ConsistencyCalculator
+import com.example.domain.model.ConsistencyRating
 import com.example.domain.model.DailyPatternRow
 import com.example.domain.model.DailyUsagePoint
 import com.example.domain.model.DetailedAppCategory
@@ -106,6 +110,17 @@ class MindfulRepository @Inject constructor(
     val recentDailyUsageFlow: Flow<List<DailyUsageEntity>> = dao.observeRecentDailyUsage(60)
     val appOverridesFlow: Flow<List<AppCategoryOverrideEntity>> = dao.observeAppOverrides()
     val recentXpTransactionsFlow: Flow<List<XpTransactionEntity>> = dao.observeRecentXpTransactions()
+    val plannedBreaksFlow: Flow<List<PlannedBreakEntity>> = dao.observePlannedBreaks()
+    val consistencyFlow: Flow<ConsistencyRating> = combine(
+        recentDailyUsageFlow,
+        plannedBreaksFlow
+    ) { rows, breaks ->
+        ConsistencyCalculator.calculate(
+            rows = rows,
+            plannedBreakDates = breaks.mapTo(mutableSetOf()) { it.dateIso },
+            today = LocalDate.now()
+        )
+    }
 
     private val _todaySnapshot = MutableStateFlow(UsagePeriodSnapshot(0L, 0L, 0L, emptyList()))
     val todaySnapshot: StateFlow<UsagePeriodSnapshot> = _todaySnapshot.asStateFlow()
@@ -177,6 +192,10 @@ class MindfulRepository @Inject constructor(
         val granted = checkPermission()
         val overridesMap = dao.getAppOverridesSync().associateBy { it.packageName }
         val today = LocalDate.now()
+        val existingUsageByDate = dao.getDailyUsageBetween(
+            today.minusDays(20).toString(),
+            today.toString()
+        ).associateBy { it.dateIso }
 
         val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val weekEnd = weekStart.plusDays(6)
@@ -204,7 +223,19 @@ class MindfulRepository @Inject constructor(
                 val totalMins = (snap.totalTimeMillis / 60_000L).toInt()
                 val prodMins = (snap.productiveTimeMillis / 60_000L).toInt()
                 val distMins = (snap.distractingTimeMillis / 60_000L).toInt()
-                val goalMet = totalMins in 1..settings.dailyGoalMinutes
+                val goalMinutes = if (date == today) {
+                    settings.dailyGoalMinutes
+                } else {
+                    existingUsageByDate[date.toString()]?.goalMinutes
+                        ?.takeIf { it > 0 } ?: settings.dailyGoalMinutes
+                }
+                val socialLimitMinutes = if (date == today) {
+                    settings.socialLimitMinutes
+                } else {
+                    existingUsageByDate[date.toString()]?.socialLimitMinutes
+                        ?.takeIf { it > 0 } ?: settings.socialLimitMinutes
+                }
+                val goalMet = totalMins in 1..goalMinutes
                 if (totalMins > 0 || daysAgo == 0) {
                     entitiesToSave.add(
                         DailyUsageEntity(
@@ -212,9 +243,10 @@ class MindfulRepository @Inject constructor(
                             totalMinutes = totalMins,
                             productiveMinutes = prodMins,
                             distractingMinutes = distMins,
-                            goalMinutes = settings.dailyGoalMinutes,
+                            goalMinutes = goalMinutes,
                             goalMet = goalMet,
-                            lastSyncedAtMillis = nowMillis
+                            lastSyncedAtMillis = nowMillis,
+                            socialLimitMinutes = socialLimitMinutes
                         )
                     )
                 }
@@ -238,7 +270,7 @@ class MindfulRepository @Inject constructor(
                     if (recentUsage.count { it > 0 } >= 3) {
                         if (nextGoal != null) {
                             preferences.setDailyGoalMinutes(nextGoal)
-                            dao.recalculateAllDailyGoals(nextGoal)
+                            dao.recalculateDailyGoal(today.toString(), nextGoal)
                         }
                         preferences.markAdaptiveGoalUpdated(today.toString())
                     }
@@ -1094,13 +1126,15 @@ class MindfulRepository @Inject constructor(
     suspend fun recordCompletedFocusSession(
         sessionType: FocusSessionType,
         plannedMinutes: Int,
-        completedMinutes: Int
+        completedMinutes: Int,
+        sessionAwardKey: String
     ): Int = withContext(Dispatchers.IO) {
         syncMutex.withLock {
             val xpEarned = (completedMinutes.coerceAtLeast(1) * 2).coerceIn(10, 120)
             val now = System.currentTimeMillis()
-            dao.insertFocusSession(
-                FocusSessionEntity(
+            val recorded = dao.recordFocusSessionAndAwardOnce(
+                award = GamificationAwardEntity(sessionAwardKey),
+                session = FocusSessionEntity(
                     sessionType = sessionType.label,
                     plannedMinutes = plannedMinutes,
                     completedMinutes = completedMinutes,
@@ -1108,15 +1142,14 @@ class MindfulRepository @Inject constructor(
                     xpEarned = xpEarned,
                     startedAtMillis = now - (completedMinutes * 60_000L),
                     completedAtMillis = now
-                )
-            )
-            dao.insertXpTransaction(
-                XpTransactionEntity(
+                ),
+                tx = XpTransactionEntity(
                     source = "${sessionType.label} Focus ($completedMinutes min)",
                     amount = xpEarned,
                     timestampMillis = now
                 )
             )
+            if (!recorded) return@withLock 0
 
             val settings = preferences.getSettingsSync()
             val today = LocalDate.now()
@@ -1146,14 +1179,17 @@ class MindfulRepository @Inject constructor(
                 return@withLock
             }
 
-            dao.upsertChallenge(current.copy(claimed = true))
-            dao.insertXpTransaction(
-                XpTransactionEntity(
+            val awarded = dao.awardXpOnce(
+                award = GamificationAwardEntity("challenge:$challengeId"),
+                tx = XpTransactionEntity(
                     source = "Quest: ${current.title}",
                     amount = current.xpReward
                 )
             )
-            _newlyUnlockedBanner.value = "+${current.xpReward} XP earned for ${current.title}"
+            dao.upsertChallenge(current.copy(claimed = true))
+            if (awarded) {
+                _newlyUnlockedBanner.value = "+${current.xpReward} XP earned for ${current.title}"
+            }
             evaluateAchievements(preferences.getSettingsSync())
         }
     }
@@ -1189,7 +1225,7 @@ class MindfulRepository @Inject constructor(
     suspend fun setDailyGoalMinutes(minutes: Int) {
         preferences.setDailyGoalMinutes(minutes)
         withContext(Dispatchers.IO) {
-            dao.recalculateAllDailyGoals(minutes)
+            dao.recalculateDailyGoal(LocalDate.now().toString(), minutes)
         }
         initializeAndSync()
     }
@@ -1198,7 +1234,7 @@ class MindfulRepository @Inject constructor(
         preferences.setSocialLimitMinutes(socialMinutes)
         preferences.setAdaptiveGoalsEnabled(adaptive)
         withContext(Dispatchers.IO) {
-            dao.recalculateAllDailyGoals(dailyMinutes)
+            dao.recalculateDailyGoal(LocalDate.now().toString(), dailyMinutes)
         }
         initializeAndSync()
     }
@@ -1235,6 +1271,31 @@ class MindfulRepository @Inject constructor(
     suspend fun saveCustomDailyGoal(title: String, durationMinutes: Int, blockedPackages: List<String>) =
         preferences.saveCustomDailyGoal(title, durationMinutes, blockedPackages)
 
+    suspend fun togglePlannedBreak(dateIso: String): Boolean = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            val date = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+                ?: return@withLock false
+            val today = LocalDate.now()
+            if (date !in today.plusDays(1)..today.plusDays(14)) return@withLock false
+            dao.pruneOldPlannedBreaks(today.minusDays(13).toString())
+            val breaks = dao.observePlannedBreaks().first()
+            if (breaks.any { it.dateIso == dateIso }) {
+                dao.deletePlannedBreak(dateIso)
+                return@withLock true
+            }
+            val upcomingBreaks = breaks.count {
+                val plannedDate = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
+                plannedDate != null && plannedDate in today.plusDays(1)..today.plusDays(14)
+            }
+            if (upcomingBreaks >= 2) {
+                _newlyUnlockedBanner.value = "You can plan up to two breaks in the next 14 days."
+                return@withLock false
+            }
+            dao.upsertPlannedBreak(PlannedBreakEntity(dateIso))
+            true
+        }
+    }
+
     suspend fun startCustomDailyGoal(goalId: String): Boolean = withContext(Dispatchers.IO) {
         syncMutex.withLock {
             val settings = preferences.getSettingsSync()
@@ -1258,9 +1319,13 @@ class MindfulRepository @Inject constructor(
             ) return@withLock
             val goal = preferences.customDailyGoalsFlow.first().firstOrNull { it.id == goalId }
                 ?: return@withLock
+            val today = LocalDate.now()
+            val awarded = dao.awardXpOnce(
+                award = GamificationAwardEntity("custom-goal:$goalId:$today"),
+                tx = XpTransactionEntity(source = "Custom Goal: ${goal.title}", amount = 40)
+            )
             preferences.completeCustomDailyGoal(goalId)
-            dao.insertXpTransaction(XpTransactionEntity(source = "Custom Goal: ${goal.title}", amount = 40))
-            _newlyUnlockedBanner.value = "+40 XP earned for ${goal.title}"
+            if (awarded) _newlyUnlockedBanner.value = "+40 XP earned for ${goal.title}"
             evaluateAchievements(preferences.getSettingsSync())
         }
     }
@@ -1273,6 +1338,8 @@ class MindfulRepository @Inject constructor(
             dao.clearChallenges()
             dao.clearAchievements()
             dao.clearXpTransactions()
+            dao.clearGamificationAwards()
+            dao.clearPlannedBreaks()
             accessibilityBlockerHelper.clearAllLocks()
             accessibilityBlockerHelper.clearAllSnoozes()
             preferences.resetUserProgress()
@@ -1282,6 +1349,10 @@ class MindfulRepository @Inject constructor(
 
     private suspend fun evaluateStreak(today: LocalDate, settings: UserSettings) {
         val recentRows = dao.getDailyUsageBetween(today.minusDays(30).toString(), today.toString())
+        dao.pruneOldPlannedBreaks(today.minusDays(13).toString())
+        val plannedBreakDates = dao.observePlannedBreaks().first().mapNotNull { plannedBreak ->
+            runCatching { LocalDate.parse(plannedBreak.dateIso) }.getOrNull()
+        }.toSet()
         val rowsByDate = recentRows.mapNotNull { row ->
             runCatching { LocalDate.parse(row.dateIso) to row }.getOrNull()
         }.toMap()
@@ -1294,7 +1365,8 @@ class MindfulRepository @Inject constructor(
             lastStreakDateIso = settings.lastStreakDateIso,
             streakFreezeCount = settings.streakFreezeCount,
             lastFrozenDateIso = settings.lastFrozenDateIso,
-            lastFreezeMilestoneStreak = settings.lastFreezeMilestoneStreak
+            lastFreezeMilestoneStreak = settings.lastFreezeMilestoneStreak,
+            plannedBreakDates = plannedBreakDates
         )
         val newFrozenDate = result.freezeConsumedForDateIso ?: settings.lastFrozenDateIso
         if (result.currentStreak != settings.currentStreak ||
@@ -1383,7 +1455,9 @@ class MindfulRepository @Inject constructor(
         val weekRows = if (hasPermission) {
             dao.getDailyUsageBetween(weekStart.toString(), today.toString())
         } else emptyList()
-        val weekGoalsMet = weekRows.count { it.totalMinutes in 1..settings.dailyGoalMinutes }
+        val weekGoalsMet = weekRows.count {
+            it.goalMinutes > 0 && it.totalMinutes in 1..it.goalMinutes
+        }
         val weekScreenTimeMinutes = weekRows.sumOf { it.totalMinutes }
         val weekScreenTimeTarget = settings.dailyGoalMinutes * 7
         val weekScreenTimeTargetText = if (weekScreenTimeTarget % 60 == 0) {
@@ -1561,12 +1635,16 @@ class MindfulRepository @Inject constructor(
             dailyList.map { goal ->
                 if (goal.completed && !goal.claimed) {
                     autoAwardedXp += goal.xpReward
-                    dao.insertXpTransaction(
-                        XpTransactionEntity(
+                    val awarded = dao.awardXpOnce(
+                        award = GamificationAwardEntity(
+                            "daily-goal:${dailyKey}:${goal.metricKey}"
+                        ),
+                        tx = XpTransactionEntity(
                             source = "Evening Goal: ${goal.title}",
                             amount = goal.xpReward
                         )
                     )
+                    if (awarded) autoAwardedXp += goal.xpReward
                     goal.copy(claimed = true)
                 } else {
                     goal
@@ -1681,36 +1759,36 @@ class MindfulRepository @Inject constructor(
         var catchUpXp = 0
         val hasUsage = yesterdayUsage != null && yesterdayUsage.totalMinutes > 0
 
-        if (hasUsage && yesterdayUsage!!.totalMinutes <= settings.dailyGoalMinutes &&
+        if (hasUsage && yesterdayUsage!!.totalMinutes <= yesterdayUsage.goalMinutes &&
             yesterdayChallenges["screen_time"]?.claimed != true
         ) {
-            catchUpXp += 50
-            dao.insertXpTransaction(
-                XpTransactionEntity(
+            if (dao.awardXpOnce(
+                award = GamificationAwardEntity("catch-up:$yesterdayKey:screen-time"),
+                tx = XpTransactionEntity(
                     source = "Yesterday's Screen-Time Goal",
                     amount = 50
                 )
-            )
+            )) catchUpXp += 50
         }
-        if (hasUsage && yesterdayUsage!!.distractingMinutes <= settings.socialLimitMinutes &&
+        if (hasUsage && yesterdayUsage!!.distractingMinutes <= yesterdayUsage.socialLimitMinutes &&
             yesterdayChallenges["social_time"]?.claimed != true
         ) {
-            catchUpXp += 30
-            dao.insertXpTransaction(
-                XpTransactionEntity(
+            if (dao.awardXpOnce(
+                award = GamificationAwardEntity("catch-up:$yesterdayKey:social-time"),
+                tx = XpTransactionEntity(
                     source = "Yesterday's Distracting Cap Goal",
                     amount = 30
                 )
-            )
+            )) catchUpXp += 30
         }
         if (yesterdayFocusMins > 0 && yesterdayChallenges["focus_count"]?.claimed != true) {
-            catchUpXp += 25
-            dao.insertXpTransaction(
-                XpTransactionEntity(
+            if (dao.awardXpOnce(
+                award = GamificationAwardEntity("catch-up:$yesterdayKey:focus"),
+                tx = XpTransactionEntity(
                     source = "Yesterday's Focus Session Goal",
                     amount = 25
                 )
-            )
+            )) catchUpXp += 25
         }
 
         preferences.markDailyGoalsSettled(yesterdayKey)
@@ -1792,18 +1870,19 @@ class MindfulRepository @Inject constructor(
             if (shouldUnlock) {
                 unlockedAny = true
                 val now = System.currentTimeMillis()
+                dao.awardXpOnce(
+                    award = GamificationAwardEntity("achievement:${ach.id}"),
+                    tx = XpTransactionEntity(
+                        source = "Achievement: ${ach.title}",
+                        amount = ach.xpReward,
+                        timestampMillis = now
+                    )
+                )
                 dao.upsertAchievement(
                     ach.copy(
                         unlocked = true,
                         unlockedAtMillis = now,
                         progressCurrent = ach.progressTarget
-                    )
-                )
-                dao.insertXpTransaction(
-                    XpTransactionEntity(
-                        source = "Achievement: ${ach.title}",
-                        amount = ach.xpReward,
-                        timestampMillis = now
                     )
                 )
                 _newlyUnlockedBanner.value = "Achievement unlocked: ${ach.title} (+${ach.xpReward} XP)"
