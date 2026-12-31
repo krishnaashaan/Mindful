@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "daily_usage")
@@ -11,7 +12,8 @@ data class DailyUsageEntity(
     val distractingMinutes: Int,
     val goalMinutes: Int,
     val goalMet: Boolean,
-    val lastSyncedAtMillis: Long
+    val lastSyncedAtMillis: Long,
+    @ColumnInfo(defaultValue = "60") val socialLimitMinutes: Int = 60
 )
 
 @Entity(tableName = "app_category_overrides")
@@ -70,4 +72,16 @@ data class XpTransactionEntity(
     val source: String,
     val amount: Int,
     val timestampMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "gamification_awards")
+data class GamificationAwardEntity(
+    @PrimaryKey val awardKey: String,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "planned_breaks")
+data class PlannedBreakEntity(
+    @PrimaryKey val dateIso: String,
+    val createdAtMillis: Long = System.currentTimeMillis()
 )

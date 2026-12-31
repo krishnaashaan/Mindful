@@ -24,7 +24,7 @@ object AppModule {
             context,
             MindfulDatabase::class.java,
             "mindful_db"
-        ).fallbackToDestructiveMigration(dropAllTables = true)
+        ).addMigrations(MindfulDatabase.MIGRATION_1_2)
             .build()
     }
 

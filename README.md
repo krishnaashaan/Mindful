@@ -42,6 +42,9 @@ Mindful helps users understand, pace, and reclaim their screen time without acco
 - **Automatic Daily Settlement:** Daily quests and screen-time goals settle automatically during the **10:00 PM – 11:59 PM** evening window (`WorkManager` + sync hooks), preventing premature mid-day XP claims when usage could still exceed daily budgets.
 - **Streak Freeze Protection:** Earn Streak Freezes every **7-day streak milestone** (up to 3 stored) or redeem XP from the **Streak Protection** sheet so one busy day doesn't erase long-term momentum.
 - **Weekly Wellbeing Recap:** Highlights weekly time saved vs. the prior week, calmest day, peak distraction window, and daily goals met.
+- **14-Day Consistency:** The Goals screen compares completed and missed tracked-day commitments, shows the recent trend, and offers a practical next step. Days without recorded use aren't treated as failures; planned breaks can preserve a streak and are excluded from the score.
+- **Fair, Persistent Progress:** Daily screen-time and distracting-app limits are snapshotted per day going forward, so later edits won't rewrite new history. XP remains lifetime-earned, and focus, quest, daily-settlement, custom-goal, and achievement awards are idempotent.
+- **Planned Breaks:** Schedule a break for tomorrow (up to two in a rolling 14-day window); planned dates are stored locally and can be canceled before they begin.
 
 ### 5. Material 3 Expressive Design System
 - Custom **Twilight Lavender** and **Nordic Sage** themes with Dark, Light, and System modes.

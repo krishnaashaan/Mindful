@@ -249,6 +249,71 @@ data class LevelInfo(
     val progressFraction: Float get() = (xpInCurrentLevel.toFloat() / xpSpanForLevel.toFloat()).coerceIn(0f, 1f)
 }
 
+data class ConsistencyRating(
+    val score: Int = 0,
+    val completedDays: Int = 0,
+    val eligibleDays: Int = 0,
+    val missedCommitments: Int = 0,
+    val trendPercentagePoints: Int = 0,
+    val suggestion: String = "Your score appears after a tracked day."
+)
+
+object ConsistencyCalculator {
+    fun calculate(
+        rows: List<com.example.data.local.DailyUsageEntity>,
+        plannedBreakDates: Set<String>,
+        today: java.time.LocalDate
+    ): ConsistencyRating {
+        val windowStart = today.minusDays(13)
+        val eligibleRows = rows.mapNotNull { row ->
+            val date = runCatching { java.time.LocalDate.parse(row.dateIso) }.getOrNull()
+                ?: return@mapNotNull null
+            if (date < windowStart || date > today || row.totalMinutes <= 0 ||
+                row.goalMinutes <= 0 || row.dateIso in plannedBreakDates
+            ) {
+                null
+            } else {
+                date to (row.totalMinutes <= row.goalMinutes)
+            }
+        }.toMap()
+        val completed = eligibleRows.values.count { it }
+        val eligible = eligibleRows.size
+        val score = if (eligible > 0) (completed * 100f / eligible).roundToInt() else 0
+
+        fun completionPercent(dates: Set<java.time.LocalDate>): Int? {
+            val observed = eligibleRows.filterKeys { it in dates }.values
+            return if (observed.isEmpty()) null
+            else (observed.count { it } * 100f / observed.size).roundToInt()
+        }
+
+        fun dateRange(start: java.time.LocalDate, end: java.time.LocalDate): Set<java.time.LocalDate> =
+            generateSequence(start) { date ->
+                if (date < end) date.plusDays(1) else null
+            }.toSet()
+
+        val recentDates = dateRange(today.minusDays(6), today)
+        val previousDates = dateRange(today.minusDays(13), today.minusDays(7))
+        val trend = completionPercent(recentDates)?.let { recent ->
+            completionPercent(previousDates)?.let { recent - it }
+        } ?: 0
+        val suggestion = when {
+            eligible == 0 -> "Your score appears after a tracked day."
+            score < 50 -> "Try choosing a daily screen-time goal that fits a typical day."
+            score < 80 -> "A small, repeatable focus session can help build a steadier rhythm."
+            else -> "Your rhythm is steady. Keep goals comfortable and sustainable."
+        }
+
+        return ConsistencyRating(
+            score = score,
+            completedDays = completed,
+            eligibleDays = eligible,
+            missedCommitments = eligible - completed,
+            trendPercentagePoints = trend,
+            suggestion = suggestion
+        )
+    }
+}
+
 object LevelCalculator {
     private val levelTitles = listOf(
         "Digital Sprout",

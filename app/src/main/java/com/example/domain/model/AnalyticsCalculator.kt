@@ -222,7 +222,8 @@ object AnalyticsCalculator {
         lastStreakDateIso: String,
         streakFreezeCount: Int = 0,
         lastFrozenDateIso: String = "",
-        lastFreezeMilestoneStreak: Int = 0
+        lastFreezeMilestoneStreak: Int = 0,
+        plannedBreakDates: Set<LocalDate> = emptySet()
     ): StreakEvaluation {
         val yesterday = today.minusDays(1)
         val twoDaysAgo = today.minusDays(2)
@@ -233,9 +234,18 @@ object AnalyticsCalculator {
         val todayRow = recentRowsByDate[today]
         val yesterdayRow = recentRowsByDate[yesterday]
 
-        val todayMet = todayRow != null && todayRow.totalMinutes in 1..dailyGoalMinutes
-        val todayExceeded = todayRow != null && todayRow.totalMinutes > dailyGoalMinutes
-        val yesterdayMet = yesterdayRow != null && yesterdayRow.totalMinutes in 1..dailyGoalMinutes
+        fun qualifies(date: LocalDate, row: DailyUsageEntity?): Boolean {
+            if (date in plannedBreakDates) return true
+            val goal = row?.goalMinutes?.takeIf { it > 0 } ?: dailyGoalMinutes
+            return row != null && row.totalMinutes in 1..goal
+        }
+
+        val todayMet = qualifies(today, todayRow)
+        val todayPlannedBreak = today in plannedBreakDates
+        val todayExceeded = todayRow != null && todayRow.totalMinutes > 0 &&
+            todayRow.totalMinutes > (todayRow.goalMinutes.takeIf { it > 0 } ?: dailyGoalMinutes) &&
+            today !in plannedBreakDates
+        val yesterdayMet = qualifies(yesterday, yesterdayRow)
 
         var remainingFreezes = streakFreezeCount.coerceIn(0, MAX_STREAK_FREEZES)
         var freezeConsumedForDate: String? = null
@@ -262,7 +272,12 @@ object AnalyticsCalculator {
         while (true) {
             val row = recentRowsByDate[cursor]
             val isFrozenCursor = cursor == yesterday && (alreadyFrozenYesterday || canConsumeFreezeForYesterday)
-            if (isFrozenCursor || (row != null && row.totalMinutes in 1..dailyGoalMinutes)) {
+            if (isFrozenCursor) {
+                consecutiveEndingYesterday++
+                cursor = cursor.minusDays(1)
+            } else if (cursor in plannedBreakDates) {
+                cursor = cursor.minusDays(1)
+            } else if (qualifies(cursor, row)) {
                 consecutiveEndingYesterday++
                 cursor = cursor.minusDays(1)
             } else {
@@ -273,6 +288,7 @@ object AnalyticsCalculator {
         val (newStreak, newLastDate) = when {
             todayMet -> {
                 val streakWithToday = when {
+                    todayPlannedBreak -> maxOf(currentStreak, consecutiveEndingYesterday)
                     lastStreakDateIso == todayIso -> maxOf(currentStreak, consecutiveEndingYesterday + 1)
                     lastStreakDateIso == yesterdayIso -> maxOf(currentStreak + 1, consecutiveEndingYesterday + 1)
                     yesterdayProtected -> maxOf(currentStreak + 1, consecutiveEndingYesterday + 1)
