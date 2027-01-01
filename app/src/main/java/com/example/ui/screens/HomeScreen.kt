@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -179,14 +180,6 @@ fun HomeScreen(
             ),
             label = "home_screen_time_number"
         )
-        val displayedXp by animateIntAsState(
-            targetValue = state.levelInfo.totalXp,
-            animationSpec = tween(
-                MindfulMotion.duration(420, motionIntensity, motionEnabled),
-                easing = FastOutSlowInEasing
-            ),
-            label = "home_xp_counter"
-        )
         val ringColor by animateColorAsState(
             targetValue = when {
                 state.isOverGoal -> MindfulTheme.colors.distractingWarm
@@ -232,7 +225,10 @@ fun HomeScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         MindfulCrestMark(
-                                            Modifier.size(26.dp),
+                                            Modifier.size(26.dp).graphicsLayer {
+                                                scaleX = levelPulse.value
+                                                scaleY = levelPulse.value
+                                            },
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
@@ -347,6 +343,7 @@ fun HomeScreen(
                     )
                     HomeStreakCard(
                         streak = state.currentStreak,
+                        pulseScale = streakPulse.value,
                         onClick = onOpenChallenges,
                         modifier = Modifier.weight(0.9f)
                     )
@@ -504,6 +501,7 @@ private fun HomeDailyGoalCard(
 @Composable
 private fun HomeStreakCard(
     streak: Int,
+    pulseScale: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -526,7 +524,10 @@ private fun HomeStreakCard(
                         Icons.Rounded.LocalFireDepartment,
                         contentDescription = null,
                         tint = MindfulTheme.colors.streakWarm,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(24.dp).graphicsLayer {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                        }
                     )
                 }
             }
@@ -696,10 +697,7 @@ private fun LegacyHomeScreen(
                                     imageVector = Icons.Rounded.LocalFireDepartment,
                                     contentDescription = "Current streak",
                                     tint = MindfulTheme.colors.streakWarm,
-                                    modifier = Modifier.size(18.dp).graphicsLayer {
-                                        scaleX = streakPulse.value
-                                        scaleY = streakPulse.value
-                                    }
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
@@ -1199,11 +1197,7 @@ private fun LegacyHomeScreen(
                         ) {
                             ScallopedLevelBadge(
                                 level = state.levelInfo.level,
-                                size = 56.dp,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = levelPulse.value
-                                    scaleY = levelPulse.value
-                                }
+                                size = 56.dp
                             )
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -1223,7 +1217,7 @@ private fun LegacyHomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "${numberFormat.format(displayedXp)} / ${numberFormat.format(state.levelInfo.nextLevelTargetXp)} XP",
+                                        text = "${numberFormat.format(state.levelInfo.totalXp)} / ${numberFormat.format(state.levelInfo.nextLevelTargetXp)} XP",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MindfulTheme.colors.mutedText
                                     )

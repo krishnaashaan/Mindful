@@ -1766,7 +1766,7 @@ class MindfulRepository @Inject constructor(
         var catchUpXp = 0
         val hasUsage = yesterdayUsage != null && yesterdayUsage.totalMinutes > 0
 
-        if (hasUsage && yesterdayUsage!!.totalMinutes <= yesterdayUsage.goalMinutes &&
+        if (hasUsage && yesterdayUsage.totalMinutes <= yesterdayUsage.goalMinutes &&
             yesterdayChallenges["screen_time"]?.claimed != true
         ) {
             if (dao.awardXpOnce(
@@ -1777,7 +1777,7 @@ class MindfulRepository @Inject constructor(
                 )
             )) catchUpXp += 50
         }
-        if (hasUsage && yesterdayUsage!!.distractingMinutes <= yesterdayUsage.socialLimitMinutes &&
+        if (hasUsage && yesterdayUsage.distractingMinutes <= yesterdayUsage.socialLimitMinutes &&
             yesterdayChallenges["social_time"]?.claimed != true
         ) {
             if (dao.awardXpOnce(

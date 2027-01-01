@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Build
@@ -38,7 +39,6 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Public
@@ -1059,7 +1059,7 @@ private fun categoryVisuals(category: DetailedAppCategory): Pair<ImageVector, Co
     DetailedAppCategory.ENTERTAINMENT -> Icons.Rounded.SportsEsports to ChartEntertainment
     DetailedAppCategory.SOCIAL -> Icons.Rounded.Groups to ChartSocial
     DetailedAppCategory.WEB_SEARCH -> Icons.Rounded.Public to ChartWebSearch
-    DetailedAppCategory.PRODUCTIVITY -> Icons.Rounded.MenuBook to ChartProductivity
+    DetailedAppCategory.PRODUCTIVITY -> Icons.AutoMirrored.Rounded.MenuBook to ChartProductivity
     DetailedAppCategory.UTILITIES -> Icons.Rounded.Build to ChartUtilities
     DetailedAppCategory.OTHERS -> Icons.Rounded.MoreHoriz to ChartOthers
 }

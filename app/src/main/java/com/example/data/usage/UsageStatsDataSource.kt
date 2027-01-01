@@ -35,6 +35,7 @@ class UsageStatsDataSource @Inject constructor(
 
     fun hasUsageStatsPermission(): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        @Suppress("DEPRECATION")
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             appOps.unsafeCheckOpNoThrow(
                 AppOpsManager.OPSTR_GET_USAGE_STATS,
@@ -326,7 +327,8 @@ class UsageStatsDataSource @Inject constructor(
                 lastUsedByPkg[pkg] = stat.lastTimeUsed
             }
             if (stat.lastTimeUsed > lastAct) lastAct = stat.lastTimeUsed
-            launchesByPkg[pkg] = (launchesByPkg[pkg] ?: 0) + stat.appLaunchCount
+            // UsageStats exposes no launch count; retain one approximate active-day visit per bucket.
+            launchesByPkg[pkg] = (launchesByPkg[pkg] ?: 0) + 1
         }
 
         return buildSnapshot(

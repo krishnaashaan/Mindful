@@ -318,7 +318,7 @@ class MindfulAccessibilityService : AccessibilityService() {
         val currentCache = cachedTodaySnapshot
         val cacheFresh = !forceRefresh && currentCache != null && (nowMillis - cachedSnapshotAtMillis) < USAGE_CACHE_TTL_MILLIS
         val snapshot = if (cacheFresh) {
-            currentCache!!
+            currentCache
         } else {
             val refreshed = usageStatsDataSource.queryDaySnapshot(LocalDate.now(), latestOverrides)
             cachedTodaySnapshot = refreshed
