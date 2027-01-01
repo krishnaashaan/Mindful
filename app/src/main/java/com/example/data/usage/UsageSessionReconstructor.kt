@@ -192,10 +192,8 @@ object UsageSessionReconstructor {
             val t = ev.timestampMillis
             when (ev.type) {
                 NormalizedEventType.DEVICE_STARTUP -> {
-                    // Any unclosed session prior to a sudden reboot/crash is invalid; discard it cleanly
-                    activePackage = null
-                    activeSessionStartMillis = 0L
-                    activeComponents.clear()
+                    // A boot event is a reliable boundary for any session left open before reboot.
+                    closeActiveSession(t, MAX_SINGLE_SESSION_MILLIS)
                     screenInteractive = true
                 }
 

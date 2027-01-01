@@ -473,6 +473,14 @@ private fun GoalListRow(
     goal: ChallengeEntity,
     onClick: () -> Unit
 ) {
+    val feedback = com.example.ui.components.LocalMindfulFeedback.current
+    var previousCompleted by remember(goal.id) { mutableStateOf(goal.completed) }
+    LaunchedEffect(goal.completed) {
+        if (goal.completed && !previousCompleted) {
+            feedback?.perform(com.example.ui.components.MindfulFeedbackEvent.GOAL_COMPLETE)
+        }
+        previousCompleted = goal.completed
+    }
     val completeTint by animateColorAsState(
         targetValue = if (goal.completed) MindfulTheme.colors.productiveSage else MindfulTheme.colors.mutedText,
         animationSpec = tween(260),

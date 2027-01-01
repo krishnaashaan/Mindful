@@ -22,13 +22,16 @@ import kotlin.math.sin
 /** Calm ambient movement for key surfaces; intentionally slow to avoid visual noise. */
 @Composable
 fun Modifier.gentleFloat(): Modifier {
-    val enabled = ValueAnimator.areAnimatorsEnabled()
+    val intensity = LocalMotionIntensity.current
+    val enabled = LocalMotionEnabled.current && ValueAnimator.areAnimatorsEnabled() &&
+        intensity != com.example.domain.model.MotionIntensity.MINIMAL
     val offset = remember { Animatable(0f) }
-    LaunchedEffect(enabled) {
+    LaunchedEffect(enabled, intensity) {
         if (enabled) {
             while (true) {
-                offset.animateTo(-1.5f, tween(2800, easing = FastOutSlowInEasing))
-                offset.animateTo(1.5f, tween(2800, easing = FastOutSlowInEasing))
+                val duration = com.example.ui.theme.MindfulMotion.duration(2800, intensity, true)
+                offset.animateTo(-1.5f, tween(duration, easing = FastOutSlowInEasing))
+                offset.animateTo(1.5f, tween(duration, easing = FastOutSlowInEasing))
             }
         } else {
             offset.snapTo(0f)
@@ -44,13 +47,16 @@ fun BreathingHalo(
     modifier: Modifier = Modifier,
     isBreathing: Boolean = true
 ) {
-    val enabled = isBreathing && ValueAnimator.areAnimatorsEnabled()
+    val intensity = LocalMotionIntensity.current
+    val enabled = isBreathing && LocalMotionEnabled.current && ValueAnimator.areAnimatorsEnabled() &&
+        intensity != com.example.domain.model.MotionIntensity.MINIMAL
     val scale = remember { Animatable(0.9f) }
-    LaunchedEffect(enabled) {
+    LaunchedEffect(enabled, intensity) {
         if (enabled) {
             while (true) {
-                scale.animateTo(1f, tween(2200, easing = FastOutSlowInEasing))
-                scale.animateTo(0.78f, tween(2200, easing = FastOutSlowInEasing))
+                val duration = com.example.ui.theme.MindfulMotion.duration(2200, intensity, true)
+                scale.animateTo(1f, tween(duration, easing = FastOutSlowInEasing))
+                scale.animateTo(0.78f, tween(duration, easing = FastOutSlowInEasing))
             }
         } else {
             scale.animateTo(0.9f, tween(350))
@@ -73,30 +79,51 @@ fun OrganicFocusShape(
     secondary: Color,
     modifier: Modifier = Modifier
 ) {
-    val motionEnabled = ValueAnimator.areAnimatorsEnabled()
+    val motionEnabled = LocalMotionEnabled.current && ValueAnimator.areAnimatorsEnabled()
+    val motionIntensity = LocalMotionIntensity.current
+    val breathingDuration = com.example.ui.theme.MindfulMotion.duration(
+        4200,
+        motionIntensity,
+        motionEnabled
+    )
     val morph = remember { Animatable(0f) }
     val breath = remember { Animatable(0f) }
-    LaunchedEffect(isBreathing && motionEnabled) {
-        if (isBreathing && motionEnabled) {
+    LaunchedEffect(isBreathing && motionEnabled, motionIntensity) {
+        if (isBreathing && motionEnabled &&
+            motionIntensity != com.example.domain.model.MotionIntensity.MINIMAL
+        ) {
             while (true) {
-                morph.animateTo(1f, tween(4200, easing = FastOutSlowInEasing))
+                morph.animateTo(1f, tween(breathingDuration, easing = FastOutSlowInEasing))
                 morph.snapTo(0f)
-                breath.animateTo(1f, tween(4200, easing = FastOutSlowInEasing))
+                breath.animateTo(1f, tween(breathingDuration, easing = FastOutSlowInEasing))
                 breath.snapTo(0f)
             }
         } else {
-            morph.animateTo(0f, tween(400))
-            breath.animateTo(0f, tween(400))
+            morph.snapTo(0f)
+            breath.snapTo(0f)
         }
     }
     val completionScale = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isCompleted) 1.045f else 1f,
-        animationSpec = tween(if (motionEnabled) 550 else 0, easing = FastOutSlowInEasing),
+        animationSpec = tween(
+            com.example.ui.theme.MindfulMotion.duration(
+                550,
+                motionIntensity,
+                motionEnabled
+            ),
+            easing = FastOutSlowInEasing
+        ),
         label = "focus_completion_scale"
     )
     val completionColor = androidx.compose.animation.animateColorAsState(
         targetValue = if (isCompleted) secondary else primary,
-        animationSpec = tween(if (motionEnabled) 600 else 0),
+        animationSpec = tween(
+            com.example.ui.theme.MindfulMotion.duration(
+                600,
+                motionIntensity,
+                motionEnabled
+            )
+        ),
         label = "focus_completion_color"
     )
 

@@ -1,5 +1,6 @@
 package com.example
 
+import android.animation.ValueAnimator
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,6 +10,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -106,6 +109,10 @@ import com.example.ui.navigation.ProfileRoute
 import com.example.ui.navigation.SettingsRoute
 import com.example.ui.navigation.StatisticsRoute
 import com.example.ui.components.AccessibilityDisclosureDialog
+import com.example.ui.components.MindfulFeedbackProvider
+import com.example.ui.components.LocalMindfulFeedback
+import com.example.ui.components.LocalMotionIntensity
+import com.example.ui.components.MindfulFeedbackEvent
 import com.example.ui.screens.AchievementsScreen
 import com.example.ui.screens.AppLimitsScreen
 import com.example.ui.screens.AppUsageScreen
@@ -206,6 +213,7 @@ private fun MindfulAppRoot(
             return@MindfulTheme
         }
 
+        MindfulFeedbackProvider(settings = currentSettings) {
         val navController = rememberNavController()
         val snackbarHostState = remember { SnackbarHostState() }
         val backStackEntry by navController.currentBackStackEntryAsState()
@@ -327,10 +335,54 @@ private fun MindfulAppRoot(
                         NavHost(
                             navController = navController,
                             startDestination = startDestination,
-                            enterTransition = { fadeIn(animationSpec = tween(220)) },
-                            exitTransition = { fadeOut(animationSpec = tween(180)) },
-                            popEnterTransition = { fadeIn(animationSpec = tween(220)) },
-                            popExitTransition = { fadeOut(animationSpec = tween(180)) },
+                            enterTransition = {
+                                val duration = MindfulMotion.duration(
+                                    220,
+                                    currentSettings.motionIntensity,
+                                    ValueAnimator.areAnimatorsEnabled()
+                                )
+                                fadeIn(tween(duration)) +
+                                    slideInHorizontally(
+                                        initialOffsetX = { it / 28 },
+                                        animationSpec = tween(duration)
+                                    )
+                            },
+                            exitTransition = {
+                                val duration = MindfulMotion.duration(
+                                    180,
+                                    currentSettings.motionIntensity,
+                                    ValueAnimator.areAnimatorsEnabled()
+                                )
+                                fadeOut(tween(duration)) +
+                                    slideOutHorizontally(
+                                        targetOffsetX = { -it / 28 },
+                                        animationSpec = tween(duration)
+                                    )
+                            },
+                            popEnterTransition = {
+                                val duration = MindfulMotion.duration(
+                                    220,
+                                    currentSettings.motionIntensity,
+                                    ValueAnimator.areAnimatorsEnabled()
+                                )
+                                fadeIn(tween(duration)) +
+                                    slideInHorizontally(
+                                        initialOffsetX = { -it / 28 },
+                                        animationSpec = tween(duration)
+                                    )
+                            },
+                            popExitTransition = {
+                                val duration = MindfulMotion.duration(
+                                    180,
+                                    currentSettings.motionIntensity,
+                                    ValueAnimator.areAnimatorsEnabled()
+                                )
+                                fadeOut(tween(duration)) +
+                                    slideOutHorizontally(
+                                        targetOffsetX = { it / 28 },
+                                        animationSpec = tween(duration)
+                                    )
+                            },
                             modifier = Modifier.weight(1f)
                         ) {
                             composable<OnboardingRoute> {
@@ -499,6 +551,10 @@ private fun MindfulAppRoot(
                                     onBack = { navController.popBackStack() },
                                     onSelectTheme = profileViewModel::setThemePreference,
                                     onSelectPalette = profileViewModel::setAccentPalette,
+                                    onSetMotionIntensity = profileViewModel::setMotionIntensity,
+                                    onSetSoundEffects = profileViewModel::setSoundEffectsEnabled,
+                                    onSetHapticFeedback = profileViewModel::setHapticFeedbackEnabled,
+                                    onSetCelebrationFrequency = profileViewModel::setCelebrationFrequency,
                                     onUpdateGoals = { daily, social, adaptive ->
                                         profileViewModel.updateGoals(daily, social, adaptive)
                                     },
@@ -569,6 +625,7 @@ private fun MindfulAppRoot(
                 }
             )
         }
+        }
     }
 }
 
@@ -579,6 +636,8 @@ private fun ExpressiveFloatingNavBar(
     onNavigate: (Any) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val feedback = LocalMindfulFeedback.current
+    val motionIntensity = LocalMotionIntensity.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -604,7 +663,7 @@ private fun ExpressiveFloatingNavBar(
                     } else {
                         Color.Transparent
                     },
-                    animationSpec = tween(220),
+                    animationSpec = tween((220 * motionIntensity.scale).toInt()),
                     label = "nav_pill_bg"
                 )
                 val contentColor by animateColorAsState(
@@ -618,7 +677,7 @@ private fun ExpressiveFloatingNavBar(
                 )
                 val pillPadding by animateDpAsState(
                     targetValue = if (selected) 14.dp else 8.dp,
-                    animationSpec = MindfulMotion.expressiveSpring(),
+                    animationSpec = MindfulMotion.interactiveSpring(motionIntensity),
                     label = "nav_pill_pad"
                 )
 
@@ -629,7 +688,10 @@ private fun ExpressiveFloatingNavBar(
                         .clip(CircleShape)
                         .background(pillBg)
                         .testTag(dest.testTag)
-                        .clickable(role = Role.Tab) { onNavigate(dest.route) }
+                        .clickable(role = Role.Tab) {
+                            feedback?.perform(MindfulFeedbackEvent.TAP)
+                            onNavigate(dest.route)
+                        }
                         .padding(horizontal = pillPadding / 2, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center

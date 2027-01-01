@@ -2,6 +2,7 @@ package com.example.ui.blocker
 
 import android.content.Context
 import android.content.Intent
+import android.animation.ValueAnimator
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -42,11 +43,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,11 +61,17 @@ import com.example.MainActivity
 import com.example.data.blocker.AccessibilityBlockerHelper
 import com.example.data.blocker.BlockReason
 import com.example.data.local.MindfulPreferences
+import com.example.data.local.UserSettings
 import com.example.domain.model.AccentPalette
 import com.example.domain.model.AppCategory
 import com.example.domain.model.ThemePreference
 import com.example.ui.components.AppIconAvatar
 import com.example.ui.components.MindfulCard
+import com.example.ui.components.LocalMindfulFeedback
+import com.example.ui.components.LocalMotionEnabled
+import com.example.ui.components.LocalMotionIntensity
+import com.example.ui.components.MindfulFeedbackEvent
+import com.example.ui.components.MindfulFeedbackProvider
 import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.components.formatDurationMinutes
 import com.example.ui.theme.MindfulTheme
@@ -112,6 +123,10 @@ class AppBlockedActivity : ComponentActivity() {
             val palette = settings?.accentPalette ?: AccentPalette.TWILIGHT_LAVENDER
 
             MindfulTheme(darkTheme = darkTheme, accentPalette = palette) {
+                MindfulFeedbackProvider(
+                    settings ?: UserSettings(hapticFeedbackEnabled = false)
+                ) {
+                val feedback = LocalMindfulFeedback.current
                 BackHandler { navigateHomeAndFinish() }
 
                 AppBlockedShieldScreen(
@@ -131,6 +146,7 @@ class AppBlockedActivity : ComponentActivity() {
                         finish()
                     },
                     onSnoozeFiveMinutes = {
+                        feedback?.perform(MindfulFeedbackEvent.APP_UNLOCK)
                         blockerHelper.grantTemporarySnooze(blockedPkg, AccessibilityBlockerHelper.DEFAULT_SNOOZE_MINUTES)
                         val launchIntent = packageManager.getLaunchIntentForPackage(blockedPkg)?.apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -141,6 +157,7 @@ class AppBlockedActivity : ComponentActivity() {
                         finish()
                     }
                 )
+                }
             }
         }
     }
@@ -204,6 +221,24 @@ private fun AppBlockedShieldScreen(
     onOpenMindful: () -> Unit,
     onSnoozeFiveMinutes: () -> Unit
 ) {
+    val feedback = LocalMindfulFeedback.current
+    val motionEnabled = LocalMotionEnabled.current && ValueAnimator.areAnimatorsEnabled()
+    val motionIntensity = LocalMotionIntensity.current
+    val lockScale = androidx.compose.runtime.remember { Animatable(0.94f) }
+    LaunchedEffect(packageName, reason) {
+        feedback?.perform(MindfulFeedbackEvent.APP_LOCK)
+        if (motionEnabled) {
+            lockScale.animateTo(
+                1f,
+                spring(
+                    dampingRatio = 0.88f,
+                    stiffness = 520f / motionIntensity.scale.coerceAtLeast(0.5f)
+                )
+            )
+        } else {
+            lockScale.snapTo(1f)
+        }
+    }
     val isFocusBlock = reason != BlockReason.DAILY_LIMIT_REACHED
     val isCustomGoalBlock = reason == BlockReason.CUSTOM_GOAL_ACTIVE
 
@@ -236,6 +271,10 @@ private fun AppBlockedShieldScreen(
             Box(
                 modifier = Modifier
                     .size(116.dp)
+                    .graphicsLayer {
+                        scaleX = lockScale.value
+                        scaleY = lockScale.value
+                    }
                     .background(
                         Brush.radialGradient(
                             colors = listOf(

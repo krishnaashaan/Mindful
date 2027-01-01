@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,11 +73,16 @@ import com.example.ui.components.ExpressiveEyebrowLabel
 import com.example.ui.components.ExpressiveWavyProgressBar
 import com.example.ui.components.HexagonEmblemBadge
 import com.example.ui.components.MindfulCard
+import com.example.ui.components.LocalMindfulFeedback
+import com.example.ui.components.MindfulFeedbackEvent
+import com.example.ui.components.LocalMotionEnabled
+import com.example.ui.components.LocalMotionIntensity
 import com.example.ui.components.StaggeredEntrance
 import com.example.ui.components.XpPillBadge
 import com.example.ui.theme.BadgeBerryMuted
 import com.example.ui.theme.BadgeIndigoMuted
 import com.example.ui.theme.MindfulTheme
+import com.example.ui.theme.MindfulMotion
 import com.example.ui.viewmodel.AchievementsUiState
 
 @Composable
@@ -212,6 +218,16 @@ private fun AchievementListRowCard(
     achievement: AchievementEntity,
     onClick: () -> Unit
 ) {
+    val feedback = LocalMindfulFeedback.current
+    val motionEnabled = LocalMotionEnabled.current
+    val motionIntensity = LocalMotionIntensity.current
+    var wasUnlocked by remember(achievement.id) { mutableStateOf(achievement.unlocked) }
+    LaunchedEffect(achievement.unlocked) {
+        if (achievement.unlocked && !wasUnlocked) {
+            feedback?.perform(MindfulFeedbackEvent.ACHIEVEMENT_UNLOCK)
+        }
+        wasUnlocked = achievement.unlocked
+    }
     val accent = achievementAccentColor(achievement.iconKey)
     val icon = achievementIcon(achievement.iconKey)
     val fraction = if (achievement.progressTarget > 0) {
@@ -219,12 +235,16 @@ private fun AchievementListRowCard(
     } else 0f
     val badgeScale by animateFloatAsState(
         targetValue = if (achievement.unlocked) 1.04f else 1f,
-        animationSpec = tween(650),
+        animationSpec = tween(
+            MindfulMotion.duration(650, motionIntensity, motionEnabled)
+        ),
         label = "badge_unlock_scale_${achievement.id}"
     )
     val badgeBorder by animateColorAsState(
         targetValue = if (achievement.unlocked) accent else MindfulTheme.colors.cardBorder,
-        animationSpec = tween(500),
+        animationSpec = tween(
+            MindfulMotion.duration(500, motionIntensity, motionEnabled)
+        ),
         label = "badge_unlock_border_${achievement.id}"
     )
 

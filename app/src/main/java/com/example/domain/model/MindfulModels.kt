@@ -6,6 +6,18 @@ enum class ThemePreference {
     SYSTEM, LIGHT, DARK
 }
 
+enum class MotionIntensity(val label: String, val scale: Float) {
+    MINIMAL("Minimal", 0.55f),
+    EXPRESSIVE("Expressive", 1f),
+    FULL("Full", 1.2f)
+}
+
+enum class CelebrationFrequency(val label: String) {
+    MILESTONES("Milestones only"),
+    EVERY_REWARD("Every reward"),
+    OFF("Off")
+}
+
 enum class AccentPalette(val displayName: String) {
     TWILIGHT_LAVENDER("Twilight Lavender"),
     NORDIC_SAGE("Nordic Sage"),

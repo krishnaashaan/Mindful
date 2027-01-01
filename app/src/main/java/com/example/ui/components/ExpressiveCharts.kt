@@ -125,12 +125,16 @@ fun ScallopedLevelBadge(
     size: Dp = 64.dp,
     modifier: Modifier = Modifier
 ) {
+    val motionEnabled = LocalMotionEnabled.current && ValueAnimator.areAnimatorsEnabled()
+    val motionIntensity = LocalMotionIntensity.current
     val pulse = remember { Animatable(1f) }
-    LaunchedEffect(Unit) {
-        if (ValueAnimator.areAnimatorsEnabled()) {
+    LaunchedEffect(motionEnabled, motionIntensity) {
+        if (motionEnabled && motionIntensity != com.example.domain.model.MotionIntensity.MINIMAL) {
             while (true) {
-                pulse.animateTo(1.025f, tween(2600, easing = FastOutSlowInEasing))
-                pulse.animateTo(0.985f, tween(2600, easing = FastOutSlowInEasing))
+                val amplitude = 0.025f * motionIntensity.scale
+                val duration = MindfulMotion.duration(2600, motionIntensity, motionEnabled)
+                pulse.animateTo(1f + amplitude, tween(duration, easing = FastOutSlowInEasing))
+                pulse.animateTo(1f - amplitude * 0.6f, tween(duration, easing = FastOutSlowInEasing))
             }
         } else {
             pulse.snapTo(1f)

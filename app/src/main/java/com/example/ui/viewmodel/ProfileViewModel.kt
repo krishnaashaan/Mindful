@@ -11,8 +11,10 @@ import com.example.data.repository.MindfulRepository
 import com.example.domain.model.AccentPalette
 import com.example.domain.model.AppCategory
 import com.example.domain.model.AppUsageItem
+import com.example.domain.model.CelebrationFrequency
 import com.example.domain.model.LevelCalculator
 import com.example.domain.model.LevelInfo
+import com.example.domain.model.MotionIntensity
 import com.example.domain.model.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,6 +149,22 @@ class ProfileViewModel @Inject constructor(
 
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setNotificationsEnabled(enabled) }
+    }
+
+    fun setMotionIntensity(intensity: MotionIntensity) {
+        viewModelScope.launch { repository.setMotionIntensity(intensity) }
+    }
+
+    fun setSoundEffectsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setSoundEffectsEnabled(enabled) }
+    }
+
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setHapticFeedbackEnabled(enabled) }
+    }
+
+    fun setCelebrationFrequency(frequency: CelebrationFrequency) {
+        viewModelScope.launch { repository.setCelebrationFrequency(frequency) }
     }
 
     fun setReminderHour(hour: Int) {

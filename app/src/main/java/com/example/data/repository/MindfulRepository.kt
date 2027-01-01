@@ -22,12 +22,14 @@ import com.example.domain.model.AppCategory
 import com.example.domain.model.AppUsageItem
 import com.example.domain.model.CategoryTrendData
 import com.example.domain.model.CategoryUsageSummary
+import com.example.domain.model.CelebrationFrequency
 import com.example.domain.model.ConsistencyCalculator
 import com.example.domain.model.ConsistencyRating
 import com.example.domain.model.DailyPatternRow
 import com.example.domain.model.DailyUsagePoint
 import com.example.domain.model.DetailedAppCategory
 import com.example.domain.model.FocusSessionType
+import com.example.domain.model.MotionIntensity
 import com.example.domain.model.StatsPeriod
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.UsagePeriodSnapshot
@@ -1247,6 +1249,11 @@ class MindfulRepository @Inject constructor(
         initializeAndSync()
     }
     suspend fun setNotificationsEnabled(enabled: Boolean) = preferences.setNotificationsEnabled(enabled)
+    suspend fun setMotionIntensity(intensity: MotionIntensity) = preferences.setMotionIntensity(intensity)
+    suspend fun setSoundEffectsEnabled(enabled: Boolean) = preferences.setSoundEffectsEnabled(enabled)
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean) = preferences.setHapticFeedbackEnabled(enabled)
+    suspend fun setCelebrationFrequency(frequency: CelebrationFrequency) =
+        preferences.setCelebrationFrequency(frequency)
     suspend fun setReminderHour(hour: Int) = preferences.setReminderHour(hour)
     suspend fun setCustomFocusMinutes(minutes: Int) = preferences.setCustomFocusMinutes(minutes)
     suspend fun setHardBlockingEnabled(enabled: Boolean) {

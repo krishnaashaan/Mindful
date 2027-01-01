@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,8 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +64,8 @@ import com.example.R
 import com.example.domain.model.FocusPreset
 import com.example.domain.model.FocusSessionType
 import com.example.ui.components.AnimatedCircularProgressRing
+import com.example.ui.components.LocalMindfulFeedback
+import com.example.ui.components.MindfulFeedbackEvent
 import com.example.ui.components.OrganicFocusShape
 import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.components.XpPillBadge
@@ -89,7 +90,15 @@ fun FocusScreen(
 ) {
     var showTypeMenu by remember { mutableStateOf(false) }
     var showCustomTimeDialog by remember { mutableStateOf(false) }
-    val hapticFeedback = LocalHapticFeedback.current
+    val feedback = LocalMindfulFeedback.current
+    var previousCompletionXp by remember { mutableStateOf(state.lastCompletedXp) }
+    LaunchedEffect(state.lastCompletedXp) {
+        if (state.lastCompletedXp != null && previousCompletionXp == null) {
+            feedback?.perform(MindfulFeedbackEvent.XP_REWARD)
+            feedback?.perform(MindfulFeedbackEvent.APP_UNLOCK)
+        }
+        previousCompletionXp = state.lastCompletedXp
+    }
 
     Box(
         modifier = Modifier
@@ -250,7 +259,7 @@ fun FocusScreen(
             ) {
                 Surface(
                     onClick = {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        feedback?.perform(MindfulFeedbackEvent.TOGGLE)
                         onReset()
                     },
                     shape = CircleShape,
@@ -276,7 +285,7 @@ fun FocusScreen(
                 )
                 Surface(
                     onClick = {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        feedback?.perform(MindfulFeedbackEvent.TOGGLE)
                         onToggleStartPause()
                     },
                     shape = RoundedCornerShape(playCorner),

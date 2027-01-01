@@ -87,15 +87,25 @@ fun MindfulCard(
 ) {
     val border = BorderStroke(1.dp, borderColor)
     if (onClick != null) {
+        val feedback = LocalMindfulFeedback.current
+        val motionIntensity = LocalMotionIntensity.current
+        val motionEnabled = LocalMotionEnabled.current
         val interactionSource = remember { MutableInteractionSource() }
         val isPressed by interactionSource.collectIsPressedAsState()
         val scale by animateFloatAsState(
             targetValue = if (isPressed) 0.975f else 1f,
-            animationSpec = MindfulMotion.snappySpring(),
+            animationSpec = if (motionEnabled) {
+                MindfulMotion.interactiveSpring(motionIntensity)
+            } else {
+                tween(durationMillis = 0)
+            },
             label = "card_press_scale"
         )
         Surface(
-            onClick = onClick,
+            onClick = {
+                feedback?.perform(MindfulFeedbackEvent.TAP)
+                onClick()
+            },
             interactionSource = interactionSource,
             modifier = modifier.scale(scale),
             shape = shape,
@@ -248,9 +258,15 @@ fun AnimatedLinearProgress(
     trackColor: Color = MindfulTheme.colors.trackBackground,
     fillColor: Color = MaterialTheme.colorScheme.primary
 ) {
+    val motionIntensity = LocalMotionIntensity.current
+    val motionEnabled = LocalMotionEnabled.current
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = MindfulMotion.gentleSpring(),
+        animationSpec = if (motionEnabled) {
+            MindfulMotion.interactiveSpring(motionIntensity)
+        } else {
+            tween(durationMillis = 0)
+        },
         label = "linear_progress"
     )
     Box(
@@ -283,14 +299,20 @@ fun ExpressiveWavyProgressBar(
     trackColor: Color = MindfulTheme.colors.trackBackground,
     animateWave: Boolean = true
 ) {
+    val motionIntensity = LocalMotionIntensity.current
+    val motionEnabled = LocalMotionEnabled.current
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = MindfulMotion.gentleSpring(),
+        animationSpec = if (motionEnabled) {
+            MindfulMotion.interactiveSpring(motionIntensity)
+        } else {
+            tween(durationMillis = 0)
+        },
         label = "wavy_progress"
     )
     val phase = remember { Animatable(0f) }
     LaunchedEffect(animateWave) {
-        if (animateWave && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        if (animateWave && motionEnabled && motionIntensity != com.example.domain.model.MotionIntensity.MINIMAL) {
             while (true) {
                 phase.animateTo(
                     targetValue = (2.0 * PI).toFloat(),
@@ -363,14 +385,20 @@ fun AnimatedCircularProgressRing(
     wavyWhenActive: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val motionIntensity = LocalMotionIntensity.current
+    val motionEnabled = LocalMotionEnabled.current
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = MindfulMotion.gentleSpring(),
+        animationSpec = if (motionEnabled) {
+            MindfulMotion.interactiveSpring(motionIntensity)
+        } else {
+            tween(durationMillis = 0)
+        },
         label = "circular_ring"
     )
     val wavePhase = remember { Animatable(0f) }
     LaunchedEffect(wavyWhenActive) {
-        if (wavyWhenActive && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        if (wavyWhenActive && motionEnabled && motionIntensity != com.example.domain.model.MotionIntensity.MINIMAL) {
             while (true) {
                 wavePhase.animateTo(
                     targetValue = (2.0 * PI).toFloat(),

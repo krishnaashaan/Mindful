@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AccentPalette
+import com.example.domain.model.CelebrationFrequency
+import com.example.domain.model.MotionIntensity
 import com.example.domain.model.ThemePreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -62,7 +64,11 @@ data class UserSettings(
     val hardBlockingEnabled: Boolean = false,
     val blockDistractingDuringFocus: Boolean = true,
     val strictBlockMode: Boolean = false,
-    val accessibilityDisclosureAccepted: Boolean = false
+    val accessibilityDisclosureAccepted: Boolean = false,
+    val motionIntensity: MotionIntensity = MotionIntensity.EXPRESSIVE,
+    val soundEffectsEnabled: Boolean = false,
+    val hapticFeedbackEnabled: Boolean = true,
+    val celebrationFrequency: CelebrationFrequency = CelebrationFrequency.MILESTONES
 )
 
 @Singleton
@@ -103,6 +109,10 @@ class MindfulPreferences @Inject constructor(
         val BLOCK_DISTRACTING_DURING_FOCUS = booleanPreferencesKey("block_distracting_during_focus")
         val STRICT_BLOCK_MODE = booleanPreferencesKey("strict_block_mode")
         val ACCESSIBILITY_DISCLOSURE_ACCEPTED = booleanPreferencesKey("accessibility_disclosure_accepted")
+        val MOTION_INTENSITY = stringPreferencesKey("motion_intensity")
+        val SOUND_EFFECTS_ENABLED = booleanPreferencesKey("sound_effects_enabled")
+        val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
+        val CELEBRATION_FREQUENCY = stringPreferencesKey("celebration_frequency")
     }
 
     val settingsFlow: Flow<UserSettings> = context.mindfulDataStore.data.map { prefs ->
@@ -144,7 +154,17 @@ class MindfulPreferences @Inject constructor(
             hardBlockingEnabled = prefs[Keys.HARD_BLOCKING_ENABLED] ?: false,
             blockDistractingDuringFocus = prefs[Keys.BLOCK_DISTRACTING_DURING_FOCUS] ?: true,
             strictBlockMode = prefs[Keys.STRICT_BLOCK_MODE] ?: false,
-            accessibilityDisclosureAccepted = prefs[Keys.ACCESSIBILITY_DISCLOSURE_ACCEPTED] ?: false
+            accessibilityDisclosureAccepted = prefs[Keys.ACCESSIBILITY_DISCLOSURE_ACCEPTED] ?: false,
+            motionIntensity = runCatching {
+                MotionIntensity.valueOf(prefs[Keys.MOTION_INTENSITY] ?: MotionIntensity.EXPRESSIVE.name)
+            }.getOrDefault(MotionIntensity.EXPRESSIVE),
+            soundEffectsEnabled = prefs[Keys.SOUND_EFFECTS_ENABLED] ?: false,
+            hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
+            celebrationFrequency = runCatching {
+                CelebrationFrequency.valueOf(
+                    prefs[Keys.CELEBRATION_FREQUENCY] ?: CelebrationFrequency.MILESTONES.name
+                )
+            }.getOrDefault(CelebrationFrequency.MILESTONES)
         )
     }
 
@@ -184,6 +204,22 @@ class MindfulPreferences @Inject constructor(
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.mindfulDataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setMotionIntensity(intensity: MotionIntensity) {
+        context.mindfulDataStore.edit { it[Keys.MOTION_INTENSITY] = intensity.name }
+    }
+
+    suspend fun setSoundEffectsEnabled(enabled: Boolean) {
+        context.mindfulDataStore.edit { it[Keys.SOUND_EFFECTS_ENABLED] = enabled }
+    }
+
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+        context.mindfulDataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
+    }
+
+    suspend fun setCelebrationFrequency(frequency: CelebrationFrequency) {
+        context.mindfulDataStore.edit { it[Keys.CELEBRATION_FREQUENCY] = frequency.name }
     }
 
     suspend fun setReminderHour(hour: Int) {

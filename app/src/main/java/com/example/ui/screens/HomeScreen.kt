@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,10 @@ import com.example.domain.model.AppCategory
 import com.example.domain.model.AppUsageItem
 import com.example.ui.components.AnimatedCircularProgressRing
 import com.example.ui.components.AnimatedLinearProgress
+import com.example.ui.components.LocalMindfulFeedback
+import com.example.ui.components.LocalMotionEnabled
+import com.example.ui.components.LocalMotionIntensity
+import com.example.ui.components.MindfulFeedbackEvent
 import com.example.ui.components.AppIconAvatar
 import com.example.ui.components.ExpressiveEyebrowLabel
 import com.example.ui.components.ExpressiveWavyProgressBar
@@ -92,6 +97,7 @@ import com.example.ui.components.MindfulCrestMark
 import com.example.ui.components.MultiAppDonutChart
 import com.example.ui.components.ScandinavianForestLandscape
 import com.example.ui.theme.MindfulTheme
+import com.example.ui.theme.MindfulMotion
 import com.example.ui.theme.expressiveGroupedCardShape
 import com.example.ui.viewmodel.HomeUiState
 import java.time.LocalDate
@@ -110,6 +116,41 @@ fun HomeScreen(
     onGrantUsageAccess: () -> Unit,
     onClaimQuest: (String) -> Unit
 ) {
+    val feedback = LocalMindfulFeedback.current
+    val motionEnabled = LocalMotionEnabled.current
+    val motionIntensity = LocalMotionIntensity.current
+    var previousLevel by remember { mutableIntStateOf(state.levelInfo.level) }
+    val levelPulse = remember { Animatable(1f) }
+    LaunchedEffect(state.levelInfo.level) {
+        if (state.levelInfo.level > previousLevel) {
+            feedback?.perform(MindfulFeedbackEvent.LEVEL_UP)
+            if (motionEnabled) {
+                levelPulse.animateTo(1.1f, tween((180 * motionIntensity.scale).toInt()))
+                levelPulse.animateTo(1f, tween((280 * motionIntensity.scale).toInt()))
+            }
+        }
+        previousLevel = state.levelInfo.level
+    }
+    var previousStreak by remember { mutableIntStateOf(state.currentStreak) }
+    val streakPulse = remember { Animatable(1f) }
+    LaunchedEffect(state.currentStreak) {
+        if (state.currentStreak > previousStreak) {
+            if (state.currentStreak % 7 == 0) {
+                feedback?.perform(MindfulFeedbackEvent.STREAK_MILESTONE)
+            }
+            if (motionEnabled) {
+                streakPulse.animateTo(
+                    1.1f,
+                    tween((150 * motionIntensity.scale).toInt())
+                )
+                streakPulse.animateTo(
+                    1f,
+                    tween((260 * motionIntensity.scale).toInt())
+                )
+            }
+        }
+        previousStreak = state.currentStreak
+    }
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
@@ -118,16 +159,33 @@ fun HomeScreen(
         val heroHeight = (maxHeight * 0.4f).coerceIn(260.dp, 380.dp)
         val landscapeEntrance = remember { Animatable(0f) }
         LaunchedEffect(Unit) {
-            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                landscapeEntrance.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+            if (motionEnabled) {
+                landscapeEntrance.animateTo(
+                    1f,
+                    tween(
+                        MindfulMotion.duration(620, motionIntensity, motionEnabled),
+                        easing = FastOutSlowInEasing
+                    )
+                )
             } else {
                 landscapeEntrance.snapTo(1f)
             }
         }
         val displayedMinutes by animateIntAsState(
             targetValue = state.todayMinutes,
-            animationSpec = tween(500, easing = FastOutSlowInEasing),
+            animationSpec = tween(
+                MindfulMotion.duration(500, motionIntensity, motionEnabled),
+                easing = FastOutSlowInEasing
+            ),
             label = "home_screen_time_number"
+        )
+        val displayedXp by animateIntAsState(
+            targetValue = state.levelInfo.totalXp,
+            animationSpec = tween(
+                MindfulMotion.duration(420, motionIntensity, motionEnabled),
+                easing = FastOutSlowInEasing
+            ),
+            label = "home_xp_counter"
         )
         val ringColor by animateColorAsState(
             targetValue = when {
@@ -135,7 +193,10 @@ fun HomeScreen(
                 state.goalProgress >= 0.85f -> MindfulTheme.colors.streakWarm
                 else -> MaterialTheme.colorScheme.primary
             },
-            animationSpec = tween(450, easing = FastOutSlowInEasing),
+            animationSpec = tween(
+                MindfulMotion.duration(450, motionIntensity, motionEnabled),
+                easing = FastOutSlowInEasing
+            ),
             label = "home_usage_ring_color"
         )
         LazyColumn(
@@ -202,8 +263,13 @@ fun HomeScreen(
                         }
                         AnimatedVisibility(
                             visible = true,
-                            enter = fadeIn(tween(420)) + slideInVertically(
-                                animationSpec = tween(420, easing = FastOutSlowInEasing),
+                            enter = fadeIn(
+                                tween(MindfulMotion.duration(420, motionIntensity, motionEnabled))
+                            ) + slideInVertically(
+                                animationSpec = tween(
+                                    MindfulMotion.duration(420, motionIntensity, motionEnabled),
+                                    easing = FastOutSlowInEasing
+                                ),
                                 initialOffsetY = { it / 7 }
                             )
                         ) {
@@ -630,7 +696,10 @@ private fun LegacyHomeScreen(
                                     imageVector = Icons.Rounded.LocalFireDepartment,
                                     contentDescription = "Current streak",
                                     tint = MindfulTheme.colors.streakWarm,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(18.dp).graphicsLayer {
+                                        scaleX = streakPulse.value
+                                        scaleY = streakPulse.value
+                                    }
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
@@ -1130,7 +1199,11 @@ private fun LegacyHomeScreen(
                         ) {
                             ScallopedLevelBadge(
                                 level = state.levelInfo.level,
-                                size = 56.dp
+                                size = 56.dp,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = levelPulse.value
+                                    scaleY = levelPulse.value
+                                }
                             )
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -1150,7 +1223,7 @@ private fun LegacyHomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "${numberFormat.format(state.levelInfo.totalXp)} / ${numberFormat.format(state.levelInfo.nextLevelTargetXp)} XP",
+                                        text = "${numberFormat.format(displayedXp)} / ${numberFormat.format(state.levelInfo.nextLevelTargetXp)} XP",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MindfulTheme.colors.mutedText
                                     )

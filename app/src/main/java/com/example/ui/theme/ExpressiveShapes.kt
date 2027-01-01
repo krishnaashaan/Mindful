@@ -2,6 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import com.example.domain.model.MotionIntensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -33,6 +34,24 @@ object MindfulMotion {
         dampingRatio = 0.72f,
         stiffness = Spring.StiffnessMedium
     )
+
+    fun <T> interactiveSpring(intensity: MotionIntensity) = when (intensity) {
+        MotionIntensity.MINIMAL -> spring<T>(
+            dampingRatio = 0.92f,
+            stiffness = Spring.StiffnessMedium
+        )
+        MotionIntensity.EXPRESSIVE -> spring<T>(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessMediumLow
+        )
+        MotionIntensity.FULL -> spring<T>(
+            dampingRatio = 0.76f,
+            stiffness = Spring.StiffnessMediumLow
+        )
+    }
+
+    fun duration(baseMillis: Int, intensity: MotionIntensity, enabled: Boolean): Int =
+        if (!enabled) 0 else (baseMillis * intensity.scale).toInt().coerceAtLeast(1)
 }
 
 /**

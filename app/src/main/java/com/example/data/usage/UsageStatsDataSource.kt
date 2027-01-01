@@ -84,19 +84,28 @@ class UsageStatsDataSource @Inject constructor(
         }
 
         val launcherPackages = getLauncherPackages()
+        val launchablePackages = getLaunchablePackages()
         val eventResult = queryFromEvents(
             manager = manager,
             startMillis = startMillis,
             endMillis = endMillis,
             nowMillis = nowMillis,
             launcherPackages = launcherPackages,
+            launchablePackages = launchablePackages,
             overrides = overrides
         )
         if (eventResult.totalTimeMillis > 0L || !allowAggregatedFallback) {
             return eventResult
         }
 
-        return queryFromAggregatedStats(manager, startMillis, endMillis, launcherPackages, overrides)
+        return queryFromAggregatedStats(
+            manager,
+            startMillis,
+            endMillis,
+            launcherPackages,
+            launchablePackages,
+            overrides
+        )
     }
 
     fun queryDaySnapshot(
@@ -187,21 +196,7 @@ class UsageStatsDataSource @Inject constructor(
     }
 
     fun getInstalledLaunchableApps(overrides: Map<String, AppCategoryOverrideEntity>): List<AppUsageItem> {
-        val intent = Intent(Intent.ACTION_MAIN, null).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        val resolved = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                packageManager.queryIntentActivities(intent, 0)
-            }
-        }.getOrDefault(emptyList())
-
-        return resolved
-            .mapNotNull { it.activityInfo?.packageName }
-            .distinct()
+        return getLaunchablePackages()
             .filter { it != context.packageName }
             .map { pkg ->
                 val override = overrides[pkg]
@@ -229,6 +224,7 @@ class UsageStatsDataSource @Inject constructor(
         endMillis: Long,
         nowMillis: Long,
         launcherPackages: Set<String>,
+        launchablePackages: Set<String>,
         overrides: Map<String, AppCategoryOverrideEntity>
     ): UsagePeriodSnapshot {
         // Query a pre-window lookback stream so sessions that started before midnight are reconstructed and clipped accurately
@@ -258,7 +254,9 @@ class UsageStatsDataSource @Inject constructor(
             nowMillis = nowMillis,
             zone = ZoneId.systemDefault(),
             launcherPackages = launcherPackages,
-            shouldIgnorePackage = { pkg -> shouldIgnorePackage(pkg, launcherPackages) }
+            shouldIgnorePackage = { pkg ->
+                shouldIgnorePackage(pkg, launcherPackages, launchablePackages)
+            }
         )
 
         return buildSnapshot(
@@ -295,6 +293,7 @@ class UsageStatsDataSource @Inject constructor(
         startMillis: Long,
         endMillis: Long,
         launcherPackages: Set<String>,
+        launchablePackages: Set<String>,
         overrides: Map<String, AppCategoryOverrideEntity>
     ): UsagePeriodSnapshot {
         val rawStats = runCatching {
@@ -311,7 +310,9 @@ class UsageStatsDataSource @Inject constructor(
         rawStats.forEach { stat ->
             val pkg = stat.packageName ?: return@forEach
             val fgMillis = stat.totalTimeInForeground
-            if (fgMillis <= 0L || shouldIgnorePackage(pkg, launcherPackages)) return@forEach
+            if (fgMillis <= 0L ||
+                shouldIgnorePackage(pkg, launcherPackages, launchablePackages)
+            ) return@forEach
             // Filter out buckets whose last activity occurred before our requested window
             if (stat.lastTimeUsed in 1L until startMillis) return@forEach
 
@@ -325,7 +326,7 @@ class UsageStatsDataSource @Inject constructor(
                 lastUsedByPkg[pkg] = stat.lastTimeUsed
             }
             if (stat.lastTimeUsed > lastAct) lastAct = stat.lastTimeUsed
-            launchesByPkg[pkg] = (launchesByPkg[pkg] ?: 0) + 1
+            launchesByPkg[pkg] = (launchesByPkg[pkg] ?: 0) + stat.appLaunchCount
         }
 
         return buildSnapshot(
@@ -423,11 +424,31 @@ class UsageStatsDataSource @Inject constructor(
         )
     }
 
-    private fun shouldIgnorePackage(pkg: String, launcherPackages: Set<String>): Boolean {
-        if (pkg == "android" || pkg == "com.android.systemui") return true
+    private fun shouldIgnorePackage(
+        pkg: String,
+        launcherPackages: Set<String>,
+        launchablePackages: Set<String>
+    ): Boolean {
+        if (pkg == context.packageName || pkg == "android" || pkg == "com.android.systemui") return true
         if (pkg in launcherPackages) return true
         if (pkg.contains("permissioncontroller") || pkg.contains("inputmethod")) return true
-        return false
+        return pkg !in launchablePackages
+    }
+
+    private fun getLaunchablePackages(): Set<String> {
+        val intent = Intent(Intent.ACTION_MAIN, null).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(intent, 0)
+            }
+        }.getOrDefault(emptyList())
+            .mapNotNull { it.activityInfo?.packageName }
+            .toSet()
     }
 
     internal fun getLauncherPackages(): Set<String> {

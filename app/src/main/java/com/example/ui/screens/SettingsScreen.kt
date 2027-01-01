@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
@@ -63,7 +64,11 @@ import androidx.compose.ui.draw.clip
 import com.example.BuildConfig
 import com.example.R
 import com.example.domain.model.AccentPalette
+import com.example.domain.model.CelebrationFrequency
+import com.example.domain.model.MotionIntensity
 import com.example.domain.model.ThemePreference
+import com.example.ui.components.LocalMindfulFeedback
+import com.example.ui.components.MindfulFeedbackEvent
 import com.example.ui.components.MindfulCard
 import com.example.ui.components.formatDurationMinutes
 import com.example.ui.theme.DarkPrimary
@@ -78,6 +83,10 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectPalette: (AccentPalette) -> Unit,
+    onSetMotionIntensity: (MotionIntensity) -> Unit,
+    onSetSoundEffects: (Boolean) -> Unit,
+    onSetHapticFeedback: (Boolean) -> Unit,
+    onSetCelebrationFrequency: (CelebrationFrequency) -> Unit,
     onUpdateGoals: (dailyMinutes: Int, socialMinutes: Int, adaptive: Boolean) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     onUpdateReminderHour: (Int) -> Unit,
@@ -89,6 +98,7 @@ fun SettingsScreen(
     onResetData: () -> Unit
 ) {
     val context = LocalContext.current
+    val feedback = LocalMindfulFeedback.current
     var showAppearanceDialog by remember { mutableStateOf(false) }
     var showGoalsDialog by remember { mutableStateOf(false) }
     var showReminderHourDialog by remember { mutableStateOf(false) }
@@ -161,6 +171,109 @@ fun SettingsScreen(
                     testTag = "settings_appearance_card",
                     onClick = { showAppearanceDialog = true }
                 )
+            }
+
+            item {
+                MindfulCard(
+                    modifier = Modifier.fillMaxWidth().testTag("settings_motion_feedback"),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "Motion & feedback",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    "Choose how Mindful responds to your actions.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MindfulTheme.colors.mutedText
+                                )
+                            }
+                        }
+                        Text("Motion intensity", style = MaterialTheme.typography.labelLarge)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            MotionIntensity.entries.forEach { intensity ->
+                                val selected = state.settings.motionIntensity == intensity
+                                Surface(
+                                    onClick = {
+                                        feedback?.perform(MindfulFeedbackEvent.TOGGLE)
+                                        onSetMotionIntensity(intensity)
+                                    },
+                                    shape = CircleShape,
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                        .testTag("motion_${intensity.name.lowercase()}")
+                                ) {
+                                    Text(
+                                        intensity.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+                        FeedbackSwitchRow(
+                            title = "Sound effects",
+                            subtitle = "Short, quiet interaction and reward tones.",
+                            checked = state.settings.soundEffectsEnabled,
+                            testTag = "settings_sound_effects",
+                            onChange = {
+                                onSetSoundEffects(it)
+                                if (it) feedback?.perform(MindfulFeedbackEvent.TAP)
+                            }
+                        )
+                        FeedbackSwitchRow(
+                            title = "Haptic feedback",
+                            subtitle = "Uses Android's system haptic setting.",
+                            checked = state.settings.hapticFeedbackEnabled,
+                            testTag = "settings_haptic_feedback",
+                            onChange = {
+                                if (it) feedback?.perform(MindfulFeedbackEvent.TOGGLE)
+                                onSetHapticFeedback(it)
+                            }
+                        )
+                        Text("Celebration frequency", style = MaterialTheme.typography.labelLarge)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            CelebrationFrequency.entries.forEach { frequency ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clickable {
+                                            feedback?.perform(MindfulFeedbackEvent.TOGGLE)
+                                            onSetCelebrationFrequency(frequency)
+                                        }
+                                        .padding(vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = state.settings.celebrationFrequency == frequency,
+                                        onClick = {
+                                            feedback?.perform(MindfulFeedbackEvent.TOGGLE)
+                                            onSetCelebrationFrequency(frequency)
+                                        }
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(frequency.label, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item {
@@ -664,6 +777,34 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) { Text("Close") }
             }
+        )
+    }
+}
+
+@Composable
+private fun FeedbackSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    testTag: String,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MindfulTheme.colors.mutedText
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            modifier = Modifier.testTag(testTag)
         )
     }
 }

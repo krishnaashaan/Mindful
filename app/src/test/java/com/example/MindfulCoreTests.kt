@@ -324,20 +324,22 @@ class MindfulCoreUnitTests {
         val appA = "com.example.chat"
         val appB = "com.example.news"
         val ime = "com.google.android.inputmethod.latin"
+        val overlay = "com.example.essentials"
         val launcher = "com.android.launcher3"
 
         val events = listOf(
             // Pickup + rapid duplicate KEYGUARD_HIDDEN within 1s -> counts as 1 pickup
             RawUsageEvent(dayStart + 5 * 60_000L, null, null, NormalizedEventType.SCREEN_INTERACTIVE),
             RawUsageEvent(dayStart + 5 * 60_000L + 1_000L, null, null, NormalizedEventType.KEYGUARD_HIDDEN),
-            // App A resumes, IME overlay appears (must NOT close App A), then launcher resumes at +15m -> 10m
+            // IME and non-launchable overlay events must not become usage or close App A.
             RawUsageEvent(dayStart + 5 * 60_000L, appA, "ChatActivity", NormalizedEventType.ACTIVITY_RESUMED),
             RawUsageEvent(dayStart + 8 * 60_000L, ime, "LatinIME", NormalizedEventType.ACTIVITY_RESUMED),
+            RawUsageEvent(dayStart + 11 * 60_000L, overlay, "FloatingPanel", NormalizedEventType.ACTIVITY_RESUMED),
             RawUsageEvent(dayStart + 15 * 60_000L, launcher, "Launcher", NormalizedEventType.ACTIVITY_RESUMED),
             // App B resumes at +20m, screen locks at +30m -> 10m
             RawUsageEvent(dayStart + 20 * 60_000L, appB, "Feed", NormalizedEventType.ACTIVITY_RESUMED),
             RawUsageEvent(dayStart + 30 * 60_000L, null, null, NormalizedEventType.SCREEN_NON_INTERACTIVE),
-            // App B resumes at +40m, then sudden DEVICE_STARTUP at +120m (crash/reboot with no shutdown event) -> discarded!
+            // A boot event closes the session that was active before reboot.
             RawUsageEvent(dayStart + 40 * 60_000L, appB, "Feed", NormalizedEventType.ACTIVITY_RESUMED),
             RawUsageEvent(dayStart + 120 * 60_000L, null, null, NormalizedEventType.DEVICE_STARTUP)
         )
@@ -349,13 +351,14 @@ class MindfulCoreUnitTests {
             nowMillis = dayEnd,
             zone = zone,
             launcherPackages = setOf(launcher),
-            shouldIgnorePackage = { it == ime }
+            shouldIgnorePackage = { it == ime || it == overlay }
         )
 
         assertEquals(1, result.screenPickups)
         assertEquals(10 * 60_000L, result.durationByPkg[appA])
-        assertEquals(10 * 60_000L, result.durationByPkg[appB])
+        assertEquals(90 * 60_000L, result.durationByPkg[appB])
         assertNull(result.durationByPkg[ime])
+        assertNull(result.durationByPkg[overlay])
         assertNull(result.durationByPkg[launcher])
     }
 
